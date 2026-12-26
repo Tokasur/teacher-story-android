@@ -17,7 +17,9 @@ _GDIPlus_Startup()
 Main()
 If Not FileExists("/system") And FileExists("C:\Windows\Fonts\arial.ttf") Then
     FontMetrics()
-    CharPlaces()
+    CharPlaces(True)
+Else
+    CharPlaces(False)
 EndIf
 _GDIPlus_Shutdown()
 
@@ -474,7 +476,7 @@ Func FontMetrics()
 EndFunc
 
 ; Place de chaque lettre d'Arial dans un mot : GDI+ resserre les lettres calees sur la grille quand le mot devient trop large.
-Func CharPlaces()
+Func CharPlaces($bMeasure)
     Local $aText = StringSplit("Classement|Chez soi|Forums|Jouer|Objectifs|Aucun redoublant|(reste 4 cours)|Soir|/ 20|Millimetre|mmmmmm|iiiiiiiiii|" & _
             "Choisir cette mission|Inconnu|Jean-Baptiste|Georgette|Vos objectifs :|Dossiers du psy :|La classe de|a besoin de vos connaissances en|" & _
             "Mentions 'Tres Bien' x 4|Bonne chance, Mr Norray|Votre salaire du mois|Niveau 3|Experience|Difficulte :|Caractere|Musique|Sons|Aide|" & _
@@ -499,7 +501,7 @@ Func CharPlaces()
                 Local $tLay = _GDIPlus_RectFCreate(4, $t * 24 - 22, 1000, 100)
                 _GDIPlus_GraphicsDrawStringEx($g_hG, $aText[$t], $hFont, $tLay, $hFmt, $hBrush)
                 ; Au plus 32 plages par format.
-                For $iFrom = 0 To $iLen - 1 Step 32
+                For $iFrom = 0 To ($bMeasure ? $iLen : 0) - 1 Step 32
                     Local $iCount = ($iLen - $iFrom > 32 ? 32 : $iLen - $iFrom), $aRanges[$iCount + 1][2]
                     $aRanges[0][0] = $iCount
                     For $i = 1 To $iCount

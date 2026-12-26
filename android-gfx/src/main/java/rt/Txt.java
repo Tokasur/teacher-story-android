@@ -265,7 +265,7 @@ public final class Txt {
         M.setFontFeatureSettings("'kern' 0, 'liga' 0");
     }
 
-    /** Mesures entières d'Arial relevées sur Windows, par graisse et taille : ligne de base, puis marge gauche et chasse des caractères 32 à 255. */
+    /** Mesures entières d'Arial relevées sur Windows, par graisse et taille : ligne de base, puis marge gauche, chasse et largeur d'encre des caractères 32 à 255. */
     private static int[][] arialCells;
 
     /** Ligne du tableau pour cette police, ou null (autre police, taille non relevée). */
@@ -339,9 +339,12 @@ public final class Txt {
         return r;
     }
 
-    /** Police à instructions de calage : dessin du moteur d'Android, posé où Windows pose la lettre d'Arial. */
+    /**
+     * Police à instructions de calage : dessin du moteur d'Android, posé où Windows pose la lettre d'Arial et étiré à la
+     * largeur qu'elle y a.
+     */
     private static void stamp(Cell r, Font f, int ppem, char ch) {
-        int o = ppem, w = 3 * ppem + 2, h = 3 * ppem + 2;
+        int o = ppem, w = 4 * ppem + 2, h = 3 * ppem + 2;
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
         Paint p = new Paint();
         // Aux petites tailles, Arial gras a des traits de 2 pixels et Liberation Sans gras d'un seul : on épaissit le maigre.
@@ -351,8 +354,39 @@ public final class Txt {
         p.setAntiAlias(false);
         p.setHinting(Paint.HINTING_ON);
         p.setColor(0xFFFFFFFF);
-        new Canvas(b).drawText(String.valueOf(ch), o, 2 * ppem, p);
+        int[] a = arialCells(f);
+        boolean known = a != null && ch >= 32 && ch < 256;
+        if (known) r.advance = a[3 * (ch - 32) + 2];
+        int want = known ? a[3 * (ch - 32) + 3] : 0;
         int[] px = new int[w * h];
+        android.graphics.Rect ink = draw(b, px, p, ch, o, 2 * ppem, smear);
+        if (ink == null) return;
+        int step = Integer.signum(want - ink.width());
+        if (want > 1 && step != 0) {
+            for (int i = 1; i <= 12; i++) {
+                p.setTextScaleX(1 + step * i * 0.04f);
+                android.graphics.Rect n = draw(b, px, p, ch, o, 2 * ppem, smear);
+                if (n == null || Integer.signum(want - n.width()) == -step) break;
+                ink = n;
+                if (n.width() == want) break;
+            }
+            // Le dernier essai a pu dépasser : on redessine le meilleur.
+            if (ink.width() != want) {
+                p.setTextScaleX(1);
+                ink = draw(b, px, p, ch, o, 2 * ppem, smear);
+            }
+        }
+        r.left = known ? a[3 * (ch - 32) + 1] : ink.left - o;
+        r.top = ink.top - 2 * ppem;
+        r.b = android.graphics.Bitmap.createBitmap(b, ink.left, ink.top, ink.width(), ink.height()).extractAlpha();
+        r.b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
+    }
+
+    /** Dessine une lettre seule et rend le cadre de son encre, ou null si elle n'en a pas. */
+    private static android.graphics.Rect draw(android.graphics.Bitmap b, int[] px, Paint p, char ch, int x, int y, boolean smear) {
+        int w = b.getWidth(), h = b.getHeight();
+        b.eraseColor(0);
+        new Canvas(b).drawText(String.valueOf(ch), x, y, p);
         b.getPixels(px, 0, w, 0, 0, w, h);
         if (smear) {
             for (int i = px.length - 1; i > 0; i--) px[i] |= px[i - 1];
@@ -366,14 +400,7 @@ public final class Txt {
             y0 = Math.min(y0, i / w);
             y1 = Math.max(y1, i / w);
         }
-        int[] a = arialCells(f);
-        boolean known = a != null && ch >= 32 && ch < 256;
-        if (known) r.advance = a[2 * (ch - 32) + 2];
-        if (x1 < 0) return;
-        r.left = known ? a[2 * (ch - 32) + 1] : x0 - o;
-        r.top = y0 - 2 * ppem;
-        r.b = android.graphics.Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1).extractAlpha();
-        r.b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
+        return x1 < 0 ? null : new android.graphics.Rect(x0, y0, x1 + 1, y1 + 1);
     }
 
     /** Un bord qui passe pile par un centre de pixel compte pour la gauche et le bas, comme dans Windows. */
@@ -422,10 +449,60 @@ public final class Txt {
     }
 
     /** Largeur en pixels entiers d'un texte calé sur la grille. */
-    private static int pixels(Font f, String s) {
+    private static int pixels(Font f, Format k, String s) {
         int w = 0;
-        for (int i = 0; i < s.length(); i++) w += cellOrArial(f, s.charAt(i)).advance;
+        for (int a : advances(f, k, s)) w += a;
         return w;
+    }
+
+    /**
+     * Chasses entières des lettres d'une ligne calée sur la grille. Quand elles donnent une ligne d'Arial plus large que
+     * prévu, GDI+ reprend des pixels : d'abord aux espaces, régulièrement, puis aux dernières lettres. Règle déduite de
+     * 2240 textes dessinés par Windows (replay/probe_gfx.au3, CharPlaces) : l'encre tombe sur les mêmes colonnes pour 899
+     * sur 1120 au format ordinaire et 868 sur 1120 au format typographique, contre 847 et 585 sans elle.
+     */
+    private static int[] advances(Font f, Format k, String s) {
+        int n = s.length(), last = n - 1, spaces = 0, real = 0;
+        int[] a = new int[n];
+        for (int i = 0; i < n; i++) a[i] = cellOrArial(f, s.charAt(i)).advance;
+        if (!f.m.hinted || n < 2) return a;
+        double plan = 0;
+        for (int i = 0; i < n; i++) {
+            int g = f.m.glyph(s.charAt(i));
+            double w = f.m.advance(g);
+            if (i < last) {
+                double kern = f.m.kern(g, f.m.glyph(s.charAt(i + 1)));
+                a[i] += (int) Math.floor(kern * Math.round(f.px) + 0.5);
+                w += kern;
+                if (s.charAt(i) == ' ') spaces++;
+            }
+            real += a[i];
+            plan += w * f.px;
+        }
+        double over = real - plan * (k.typo ? 1 : TRACKING);
+        int cut = (int) Math.ceil(over - (k.typo ? 1.45 : 0.2 * f.px + 0.6));
+        if (cut <= 0) return a;
+        double most = cellOrArial(f, ' ').advance - f.m.advance(f.m.glyph(' ')) * f.px + (k.typo ? 1.45 : 1);
+        int taken = Math.min(cut, (int) (spaces * most));
+        spread(a, s, spaces, taken);
+        for (cut -= taken; cut > 0 && spaces < last; ) {
+            for (int i = last - 1; i >= 0 && cut > 0; i--) {
+                if (s.charAt(i) == ' ') continue;
+                a[i]--;
+                cut--;
+            }
+        }
+        return a;
+    }
+
+    /** Reprend des pixels aux espaces d'une ligne, régulièrement. */
+    private static void spread(int[] a, String s, int spaces, int pixels) {
+        for (int i = 0, j = 0, done = 0; i < a.length - 1 && j < spaces; i++) {
+            if (s.charAt(i) != ' ') continue;
+            int due = (int) Math.ceil((double) ++j * pixels / spaces - 0.5);
+            a[i] -= due - done;
+            done = due;
+        }
     }
 
     /** Un caractère absent de la police vient d'Arial, comme GDI+ prend une police de secours. */
@@ -442,12 +519,13 @@ public final class Txt {
 
     private static final Cell NOTHING = new Cell();
 
-    private static void cells(Canvas c, String s, int x, int base, Font f, Paint p) {
+    private static void cells(Canvas c, Format k, String s, int x, int base, Font f, Paint p) {
         p.setFilterBitmap(false);
-        for (int i = 0; i < s.length(); i++) {
-            Cell k = cellOrArial(f, s.charAt(i));
-            if (k.b != null) c.drawBitmap(k.b, x + k.left, base + k.top, p);
-            x += k.advance;
+        int[] a = advances(f, k, s);
+        for (int i = 0; i < a.length; i++) {
+            Cell l = cellOrArial(f, s.charAt(i));
+            if (l.b != null) c.drawBitmap(l.b, x + l.left, base + l.top, p);
+            x += a[i];
         }
     }
 
@@ -547,7 +625,7 @@ public final class Txt {
                 continue;
             }
             // Calé sur la grille, le texte n'a pas la largeur prévue : l'écart va du côté libre.
-            float gap = cells ? n.w - pixels(f, trim(n.s, k)) : 0;
+            float gap = cells ? n.w - pixels(f, k, trim(n.s, k)) : 0;
             if (simple) {
                 ox = (float) Math.floor(ox + Math.round(gap) * part + half - (k.typo ? 0 : 1e-4f));
                 base = (float) Math.floor(base + half) + Math.round(ascent(f));
@@ -555,7 +633,7 @@ public final class Txt {
                 ox = (float) Math.ceil(ox + gap * part + half - 0.5f - 1e-4f);
                 base = Math.round(base + (float) (f.m.ascent * f.px) + half);
             }
-            if (cells) cells(c, n.s, (int) ox, (int) base, f, p);
+            if (cells) cells(c, k, trim(n.s, k), (int) ox, (int) base, f, p);
             else c.drawText(n.s, ox, base, p);
         }
         return Rt.b(true);

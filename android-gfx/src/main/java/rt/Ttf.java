@@ -26,6 +26,7 @@ final class Ttf {
     private int loca;
     private int glyf;
     private int hmtx;
+    private int kern;
     private int metrics;
     private int glyphs;
     private boolean longLoca;
@@ -49,6 +50,7 @@ final class Ttf {
                 case 0x6C6F6361: t.loca = b.getInt(o + 8); break;
                 case 0x676C7966: t.glyf = b.getInt(o + 8); break;
                 case 0x686D7478: t.hmtx = b.getInt(o + 8); break;
+                case 0x6B65726E: t.kern = b.getInt(o + 8); break;
                 case 0x6670676D: t.hinted = true; break;
                 default:
             }
@@ -89,6 +91,21 @@ final class Ttf {
                 return g == 0 ? 0 : g + delta & 0xFFFF;
             }
             return 0;
+        }
+        return 0;
+    }
+
+    /** Rapprochement (négatif) de deux lettres qui se suivent, en fraction du corps. */
+    double kern(int left, int right) {
+        if (kern == 0 || u16(kern) != 0 || u16(kern + 2) == 0 || u16(kern + 8) >> 8 != 0) return 0;
+        int lo = 0, hi = u16(kern + 10) - 1;
+        long want = (long) left << 16 | right;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1, o = kern + 18 + 6 * mid;
+            long pair = b.getInt(o) & 0xFFFFFFFFL;
+            if (pair == want) return b.getShort(o + 4) / (double) em;
+            if (pair < want) lo = mid + 1;
+            else hi = mid - 1;
         }
         return 0;
     }
