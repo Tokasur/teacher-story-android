@@ -61,6 +61,8 @@ Func Main()
     Colors()
     Clips()
     Gdi()
+    Blurs()
+    Blends()
 EndFunc
 
 ; Image de 8 x 8 : un pixel de couleur different par case, moitie droite translucide.
@@ -329,6 +331,56 @@ Func Clips()
         _GDIPlus_GraphicsSetClipPath($g_hG, $hE)
         _GDIPlus_GraphicsFillRect($g_hG, 0, 0, 200, 50, $hB)
         Finish("decoupe_" & $iOff)
+    Next
+EndFunc
+
+; Flous aux rayons du jeu, sur un bord franc loin des limites de l'image.
+Func Blurs()
+    Local $aR[6] = [4.8, 8, 19.2, 25, 38.4, 60]
+    For $i = 0 To 5
+        Begin(300, 60, 0)
+        Local $hB = _GDIPlus_BrushCreateSolid(0xFF000000)
+        _GDIPlus_GraphicsFillRect($g_hG, 150, 0, 150, 60, $hB)
+        Local $hE = _GDIPlus_EffectCreateBlur($aR[$i], False)
+        _GDIPlus_BitmapApplyEffectEx($g_hBmp, $hE)
+        Finish("bord_" & $i)
+    Next
+EndFunc
+
+; Melanges : fond opaque de gris x, dessus une couleur d'alpha y. 0 et 1 : pinceau ; 2 et 3 : image ARGB ; 4 et 5 : image PARGB.
+Func Blends()
+    Local $aRgb[3] = [0x000000, 0xFFFFFF, 0x6496C8]
+    For $iDst = 0 To 1
+        For $iKind = 0 To 2
+            For $c = 0 To 2
+                $g_hBmp = _GDIPlus_BitmapCreateFromScan0(256, 256, $iDst ? $GDIP_PXF32PARGB : $GDIP_PXF32ARGB)
+                $g_hG = _GDIPlus_ImageGetGraphicsContext($g_hBmp)
+                _GDIPlus_GraphicsClear($g_hG, 0xFF000000)
+                For $x = 0 To 255
+                    Local $hB = _GDIPlus_BrushCreateSolid(0xFF000000 + $x * 0x10101)
+                    _GDIPlus_GraphicsFillRect($g_hG, $x, 0, 1, 256, $hB)
+                    _GDIPlus_BrushDispose($hB)
+                Next
+                Local $hTop = $g_hG, $hImg = 0
+                If $iKind > 0 Then
+                    $hImg = _GDIPlus_BitmapCreateFromScan0(256, 256, $iKind = 2 ? $GDIP_PXF32PARGB : $GDIP_PXF32ARGB)
+                    $hTop = _GDIPlus_ImageGetGraphicsContext($hImg)
+                    _GDIPlus_GraphicsClear($hTop, 0)
+                EndIf
+                For $y = 0 To 255
+                    $hB = _GDIPlus_BrushCreateSolid($y * 0x1000000 + $aRgb[$c])
+                    _GDIPlus_GraphicsFillRect($hTop, 0, $y, 256, 1, $hB)
+                    _GDIPlus_BrushDispose($hB)
+                Next
+                If $hImg <> 0 Then
+                    _GDIPlus_GraphicsDispose($hTop)
+                    _GDIPlus_GraphicsSetInterpolationMode($g_hG, 5)
+                    _GDIPlus_GraphicsDrawImageRect($g_hG, $hImg, 0, 0, 256, 256)
+                    _GDIPlus_BitmapDispose($hImg)
+                EndIf
+                Finish("melange_" & $iDst & "_" & $iKind & "_" & $c)
+            Next
+        Next
     Next
 EndFunc
 
