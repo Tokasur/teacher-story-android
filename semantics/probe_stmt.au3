@@ -450,6 +450,12 @@ IdxReset()
 $mi["k" & Idx("a")] = "v"
 IdxShow("idx map", $mi["k0"] & "/" & $mi["k1"] & "/" & $mi["k2"])
 IdxReset()
+$mi["k" & Idx("a")] = "w" & Idx("d")
+IdxShow("idx map droite", $mi["k0"] & "/" & $mi["k1"] & "/" & $mi["k2"])
+IdxReset()
+$mi["k" & Idx("a")] &= "z" & Idx("d")
+IdxShow("idx map et", $mi["k0"] & "/" & $mi["k1"] & "/" & $mi["k2"])
+IdxReset()
 Local $vi = $ai[Idx("a")] & $ai2[Idx("b")][Idx("c")]
 IdxShow("idx lecture", $vi)
 IdxReset()
@@ -461,7 +467,7 @@ IdxReset()
 $vi = ($an[Idx("a")])[Idx("b")]
 IdxShow("idx imbrique lecture", $vi)
 IdxReset()
-$ai[$ai2[Idx("a")][Idx("b")] = "" ? 6 : 7] = "w"
+$ai[$ai2[Idx("a")][Idx("b")] + 6] = "w"
 IdxShow("idx dans idx", $ai)
 IdxReset()
 ReDim $ai[7 + Idx("a")]

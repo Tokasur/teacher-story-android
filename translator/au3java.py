@@ -730,20 +730,38 @@ class ClassWriter:
             self.emit('Mem.dotset(%s, %s, %s);' % (self.ex(target[1]).c, jstr(target[2]), self.obj(self.ex(v))))
             return
         base, index = target[1], target[2]
-        if op != '=':
-            index = [self.once(i) for i in index]
-            value = ('bin', op[0], ('idx', base, index), value)
         if base[0] == 'idx' or base[0] == 'dot':
             self.p.warn(self.where(), 'affectation dans un tableau imbriqué')
+        # AutoIt calcule les indices d'un tableau deux fois : une avant la valeur (résultat oublié), une après.
+        # Une clé de Map n'est calculée qu'une fois.
+        if any(self.effects(i) for i in index):
+            self.emit('if (Rt.isArr(%s)) Rt.nop(%s);' % (self.ex(base).c, ', '.join(self.obj(self.ex(i), False) for i in index)))
+        if self.effects(value) and value[0] != 'arr' and not all(self.stable(i) for i in index):
+            value = self.keep(value)
+        if op != '=':
+            index = [self.keep(i) if self.effects(i) else i for i in index]
+            value = ('bin', op[0], ('idx', base, index), value)
         v = self.array([None], value) if value[0] == 'arr' else self.obj(self.ex(value))
         self.emit('Rt.set(%s, %s, %s);' % (self.ex(base).c, self.index(index), v))
 
-    def once(self, e):
-        """Un indice qui appelle une fonction n'est évalué qu'une fois dans « $a[f()] += 1 »."""
+    IMPURE = {'random', 'srandom', 'call', 'execute', 'assign', 'dllcall', 'dllcalladdress', 'dllstructsetdata', 'timerinit',
+              'fileread', 'filereadline', 'filewrite', 'filewriteline', 'filefindnextfile', 'setextended', 'seterror'}
+
+    def effects(self, e):
+        """Vrai si calculer cette expression peut changer autre chose (fonction du jeu, tirage, appel système)."""
         found = []
-        walk(e, lambda n: n and n[0] in ('call', 'callv') and found.append(1))
-        if not found:
-            return e
+        walk(e, lambda n: n and (n[0] == 'callv' or n[0] == 'call' and (n[1] in self.p.funcs or n[1] in self.IMPURE)) and found.append(1))
+        return bool(found)
+
+    def stable(self, e):
+        """Vrai si le calcul de la valeur affectée ne peut pas changer cet indice, ni lui @error."""
+        found = []
+        walk(e, lambda n: n and (n[0] in ('call', 'callv', 'macro', 'idx', 'dot') or n[0] == 'var' and n[1] not in self.consts
+                                 and (n[1] not in self.scope or n[1] in self.boxed)) and found.append(1))
+        return not found
+
+    def keep(self, e):
+        """Calcule une expression maintenant et la garde dans une variable Java."""
         t = 'x%d' % self.uid()
         self.emit('Object %s = %s;' % (t, self.obj(self.ex(e))))
         return ('java', t)

@@ -646,7 +646,9 @@ public final class Rt {
 
     public static int guarded;
 
-    public static void nop(Object o) { }
+    public static void nop(Object... o) { }
+
+    public static boolean isArr(Object o) { return o instanceof Arr; }
 
     public static RuntimeException exit(int code) { throw new AuError.Exit(code); }
 }
