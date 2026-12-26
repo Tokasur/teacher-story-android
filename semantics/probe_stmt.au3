@@ -261,7 +261,6 @@ P("idx float", $a2[1.7])
 P("idx str", $a2["2"])
 Local $nest[2] = [1, $a2]
 P("nested", ($nest[1])[1])
-P("nested2", $nest[1][2])
 Local $nm = NestedMod($nest)
 P("nestmod", ($nm[1])[0])
 Local $nest2 = $nest
@@ -303,7 +302,6 @@ Local $mn[]
 $mn["in"] = $m
 $mn["arr"] = $a2
 P("map nested", UBound($mn["in"]) & "/" & UBound($mn["arr"]))
-P("map nested idx", $mn["arr"][1])
 
 $x = 5
 $x += "3"
@@ -391,4 +389,14 @@ DllStructSetData($tb, 1, 0x41, 1)
 DllStructSetData($tb, 1, 255, 4)
 P("struct bytes", DllStructGetData($tb, 1))
 P("struct byte1", DllStructGetData($tb, 1, 4))
+Local $er[2] = [10, 20]
+ByR($er[1])
+P("byref elt", $er)
+Local $bm = Binary("0x0102")
+P("bin concat", $bm & "x")
+P("str times", "5" * 2 & "|" & VarGetType("5" * 2) & VarGetType("5" + 2) & VarGetType(True + 1))
+Local $sb = StringSplit("a|b", "|", 3)
+P("split3", $sb)
+P("ret sci", 1e15 & "|" & 123456789012345.6 & "|" & 0.00001234 & "|" & 1234567890123456789 & "|" & -1.5e-10)
+P("map nested idx", $mn["arr"][1])
 FileClose($g_hOut)
