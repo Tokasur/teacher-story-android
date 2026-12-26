@@ -199,6 +199,7 @@ public final class Txt {
     private static final int NOFITBLACKBOX = 4;
     private static final int MEASURETRAILING = 0x800;
     private static final int NOWRAP = 0x1000;
+    private static final int TRAILING = 0x800;
     private static final int LINELIMIT = 0x2000;
     private static final int NOCLIP = 0x4000;
 
@@ -264,7 +265,7 @@ public final class Txt {
         M.setFontFeatureSettings("'kern' 0, 'liga' 0");
     }
 
-    /** Mesures entières d'Arial relevées sur Windows, par graisse et taille : hauteur, puis chasse des caractères 32 à 255. */
+    /** Mesures entières d'Arial relevées sur Windows, par graisse et taille : ligne de base, puis marge gauche et chasse des caractères 32 à 255. */
     private static int[][] arialCells;
 
     /** Ligne du tableau pour cette police, ou null (autre police, taille non relevée). */
@@ -290,16 +291,23 @@ public final class Txt {
 
     private static final int ARIAL_SIZES = 49;
 
-    /** Hauteur, en pixels entiers, du haut de la ligne à la ligne de base quand GDI+ cale le texte sur la grille. */
-    private static int ascent(Font f) {
+    /** Du haut de la ligne à la ligne de base quand GDI+ cale le texte sur la grille : nombre entier pour Arial. */
+    private static float ascent(Font f) {
         int[] a = arialCells(f);
-        return a != null ? a[0] : (int) Math.round(f.m.ascent * f.px);
+        return a != null ? a[0] : (float) (f.m.ascent * f.px);
+    }
+
+    /** GDI+ ne compte pas les espaces de fin de ligne, sauf si le format le demande. */
+    private static String trim(String s, Format k) {
+        int n = s.length();
+        if ((k.flags & TRAILING) == 0) while (n > 0 && s.charAt(n - 1) == ' ') n--;
+        return s.substring(0, n);
     }
 
     private static Line line(Font f, Format k, String s) {
         Line l = new Line();
         l.s = s;
-        l.w = width(f, k, s);
+        l.w = width(f, k, trim(s, k));
         return l;
     }
 
@@ -313,20 +321,59 @@ public final class Txt {
 
     private static final java.util.HashMap<Ttf, java.util.HashMap<Integer, Cell>> CELLS = new java.util.HashMap<>();
 
-    private static Cell cell(Ttf t, int ppem, char ch) {
-        java.util.HashMap<Integer, Cell> all = CELLS.get(t);
-        if (all == null) CELLS.put(t, all = new java.util.HashMap<>());
-        int key = ppem << 16 | ch;
+    /** Dessin d'un caractère calé sur la grille, ou null s'il manque dans la police. */
+    private static Cell cell(Font f, char ch) {
+        java.util.HashMap<Integer, Cell> all = CELLS.get(f.m);
+        if (all == null) CELLS.put(f.m, all = new java.util.HashMap<>());
+        int ppem = Math.round(f.px), key = ppem << 16 | ch;
         Cell r = all.get(key);
         if (r != null || all.containsKey(key)) return r;
-        int g = t.glyph(ch);
+        int g = f.m.glyph(ch);
         if (g != 0) {
             r = new Cell();
-            r.advance = (int) Math.floor(t.advance(g) * ppem + 0.5);
-            fill(r, t.outline(g), ppem);
+            r.advance = (int) Math.floor(f.m.advance(g) * ppem + 0.5);
+            if (f.m.hinted) stamp(r, f, ppem, ch);
+            else fill(r, f.m.outline(g), ppem);
         }
         all.put(key, r);
         return r;
+    }
+
+    /** Police à instructions de calage : dessin du moteur d'Android, posé où Windows pose la lettre d'Arial. */
+    private static void stamp(Cell r, Font f, int ppem, char ch) {
+        int o = ppem, w = 3 * ppem + 2, h = 3 * ppem + 2;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        Paint p = new Paint();
+        // Aux petites tailles, Arial gras a des traits de 2 pixels et Liberation Sans gras d'un seul : on épaissit le maigre.
+        boolean smear = arialFamily != null && f.m == arialFamily.boldM && ppem >= 10 && ppem <= 13;
+        p.setTypeface(smear ? arialFamily.face : f.face);
+        p.setTextSize(ppem);
+        p.setAntiAlias(false);
+        p.setHinting(Paint.HINTING_ON);
+        p.setColor(0xFFFFFFFF);
+        new Canvas(b).drawText(String.valueOf(ch), o, 2 * ppem, p);
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        if (smear) {
+            for (int i = px.length - 1; i > 0; i--) px[i] |= px[i - 1];
+            b.setPixels(px, 0, w, 0, 0, w, h);
+        }
+        int x0 = w, x1 = -1, y0 = h, y1 = -1;
+        for (int i = 0; i < px.length; i++) {
+            if (px[i] == 0) continue;
+            x0 = Math.min(x0, i % w);
+            x1 = Math.max(x1, i % w);
+            y0 = Math.min(y0, i / w);
+            y1 = Math.max(y1, i / w);
+        }
+        int[] a = arialCells(f);
+        boolean known = a != null && ch >= 32 && ch < 256;
+        if (known) r.advance = a[2 * (ch - 32) + 2];
+        if (x1 < 0) return;
+        r.left = known ? a[2 * (ch - 32) + 1] : x0 - o;
+        r.top = y0 - 2 * ppem;
+        r.b = android.graphics.Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1).extractAlpha();
+        r.b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
     }
 
     /** Un bord qui passe pile par un centre de pixel compte pour la gauche et le bas, comme dans Windows. */
@@ -374,28 +421,31 @@ public final class Txt {
         r.b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
     }
 
+    /** Largeur en pixels entiers d'un texte calé sur la grille. */
+    private static int pixels(Font f, String s) {
+        int w = 0;
+        for (int i = 0; i < s.length(); i++) w += cellOrArial(f, s.charAt(i)).advance;
+        return w;
+    }
+
+    /** Un caractère absent de la police vient d'Arial, comme GDI+ prend une police de secours. */
+    private static Cell cellOrArial(Font f, char ch) {
+        Cell k = cell(f, ch);
+        if (k != null) return k;
+        Font a = new Font();
+        a.m = arialFamily().m;
+        a.face = arialFamily().face;
+        a.px = f.px;
+        k = cell(a, ch);
+        return k != null ? k : NOTHING;
+    }
+
+    private static final Cell NOTHING = new Cell();
+
     private static void cells(Canvas c, String s, int x, int base, Font f, Paint p) {
-        int ppem = Math.round(f.px);
-        int[] a = arialCells(f);
         p.setFilterBitmap(false);
         for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            if (f.m.hinted) {
-                String t = String.valueOf(ch);
-                c.drawText(t, x, base, p);
-                x += a != null && ch >= 32 && ch < 256 ? a[ch - 31] : Math.round(p.measureText(t));
-                continue;
-            }
-            Cell k = cell(f.m, ppem, ch);
-            if (k == null) {
-                // Caractère absent de la police : Arial prend le relais, comme dans Windows.
-                p.setTypeface(arialFamily().face);
-                String t = String.valueOf(ch);
-                c.drawText(t, x, base, p);
-                x += Math.round(p.measureText(t));
-                p.setTypeface(f.face);
-                continue;
-            }
+            Cell k = cellOrArial(f, s.charAt(i));
             if (k.b != null) c.drawBitmap(k.b, x + k.left, base + k.top, p);
             x += k.advance;
         }
@@ -409,7 +459,7 @@ public final class Txt {
         float room = w <= 0 ? Float.MAX_VALUE : w - 2 * margin(f, k);
         text = text.replace("\r\n", "\n").replace('\r', '\n');
         for (String par : text.split("\n", -1)) {
-            if ((k.flags & NOWRAP) != 0 || width(f, k, par) <= room) {
+            if ((k.flags & NOWRAP) != 0 || width(f, k, trim(par, k)) <= room) {
                 r.lines.add(line(f, k, par));
                 continue;
             }
@@ -429,7 +479,8 @@ public final class Txt {
             }
         }
         if (h > 0) {
-            int max = Math.max(1, (int) Math.ceil(h / r.lineH - 1e-3));
+            // Windows garde une ligne à 56 % visible, pas une ligne à 17 %.
+            int max = Math.max(1, Math.round(h / r.lineH));
             while (r.lines.size() > max) r.lines.remove(r.lines.size() - 1);
         }
         for (Line l : r.lines) {
@@ -453,6 +504,8 @@ public final class Txt {
         float x = get(tl, 1), y = get(tl, 2), w = get(tl, 3), h = get(tl, 4);
         Layout l = layout(f, k, s, w, h);
         float lw = s.isEmpty() ? 0 : l.width + 2 * margin(f, k), lh = s.isEmpty() ? 0 : height(f, l) + (k.typo ? 0 : f.px / 8);
+        // GDI+ rend 8,999999 pour une largeur de 9 : le jeu tronque ces nombres, l'écart compte.
+        lw = Math.max(0, Math.nextDown(lw));
         if (w > 0) lw = Math.min(lw, w);
         if (h > 0) lh = Math.min(lh, h);
         float ox = k.align == 1 ? x + (w - lw) / 2 : k.align == 2 ? x + w - lw : x;
@@ -478,10 +531,13 @@ public final class Txt {
         ((Gdip.Brush) bo).to(p);
         Canvas c = g.canvas();
         float m = margin(f, k);
-        float top = k.lineAlign == 1 ? y + (h - l.lineH * l.lines.size()) / 2 : k.lineAlign == 2 ? y + h - l.lineH * l.lines.size() : y;
+        // GDI+ a deux chemins : un pour une ligne simple, un pour les textes à plusieurs lignes ; ils n'arrondissent pas pareil.
+        boolean simple = l.lines.size() == 1 && s.indexOf('\n') < 0 && s.indexOf('\r') < 0;
+        float room = h - (k.typo ? 0 : f.px / 8) - (simple ? (float) ((f.m.ascent + f.m.descent) * f.px) : l.lineH * l.lines.size());
+        float top = k.lineAlign == 1 ? y + room / 2 : k.lineAlign == 2 ? y + room : y;
         boolean fit = g.text == 1 || g.text == 3 || g.text == 0;
-        float half = g.half() ? 1 : 0.5f;
         boolean cells = g.text == 1 && (!f.m.hinted || arialCells(f) != null) && !f.fakeBold && !f.fakeItalic && g.m.isIdentity();
+        float half = g.half() ? 0 : 0.5f, part = k.align == 0 ? 0 : k.align == 1 ? 0.5f : 1;
         for (int i = 0; i < l.lines.size(); i++) {
             Line n = l.lines.get(i);
             float ox = k.align == 1 ? x + (w - n.w) / 2 : k.align == 2 ? x + w - m - n.w : x + m;
@@ -490,11 +546,17 @@ public final class Txt {
                 c.drawText(n.s, ox, base + (float) (f.m.ascent * f.px), p);
                 continue;
             }
-            // GDI+ cale l'origine sur la grille : au plus proche, moitiés vers la gauche.
-            ox = (float) Math.ceil(ox - half);
-            base = Math.round(base + ascent(f) - half + 0.5f);
-            if (!cells) c.drawText(n.s, ox, base, p);
-            else cells(c, n.s, (int) ox, (int) base, f, p);
+            // Calé sur la grille, le texte n'a pas la largeur prévue : l'écart va du côté libre.
+            float gap = cells ? n.w - pixels(f, trim(n.s, k)) : 0;
+            if (simple) {
+                ox = (float) Math.floor(ox + Math.round(gap) * part + half - (k.typo ? 0 : 1e-4f));
+                base = (float) Math.floor(base + half) + Math.round(ascent(f));
+            } else {
+                ox = (float) Math.ceil(ox + gap * part + half - 0.5f - 1e-4f);
+                base = Math.round(base + (float) (f.m.ascent * f.px) + half);
+            }
+            if (cells) cells(c, n.s, (int) ox, (int) base, f, p);
+            else c.drawText(n.s, ox, base, p);
         }
         return Rt.b(true);
     }

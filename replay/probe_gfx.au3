@@ -12,6 +12,7 @@ Global $g_hSrc = 0
 
 DirCreate($g_sOut)
 FileDelete($g_sOut & "\mesures.txt")
+FileDelete($g_sOut & "\largeurs.txt")
 _GDIPlus_Startup()
 Main()
 If Not FileExists("/system") And FileExists("C:\Windows\Fonts\arial.ttf") Then FontMetrics()
@@ -54,6 +55,7 @@ Func Main()
     Texts()
     Wraps()
     Aligns()
+    Widths()
     Shapes()
     Images()
     Colors()
@@ -107,6 +109,30 @@ Func Texts()
         Next
     Next
     _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+; Largeurs avec toutes leurs decimales : le jeu les tronque ou les arrondit.
+Func Widths()
+    Local $aText[12] = [" ", "...", "tandis", "que", "la", "l'infiniment", "Ag", "12", "Objectif bonus : ", "a b", "e", "W"]
+    Local $aSize[7] = [6, 7, 9, 10, 12, 18, 24]
+    Begin(8, 8)
+    Modes(5, 2, 0, 1)
+    For $f = 0 To 2
+        For $s = 0 To 6
+            Local $hFont = _GDIPlus_FontCreate($g_ahFam[$f], $aSize[$s], 0)
+            Local $hFmt = _GDIPlus_StringFormatCreate()
+            For $i = 0 To 11
+                Local $tLay = _GDIPlus_RectFCreate(0, 0, 4000, 4000)
+                Local $aM = _GDIPlus_GraphicsMeasureString($g_hG, $aText[$i], $hFont, $tLay, $g_hFmtTypo)
+                Local $aD = _GDIPlus_GraphicsMeasureString($g_hG, $aText[$i], $hFont, $tLay, $hFmt)
+                FileWriteLine($g_sOut & "\largeurs.txt", $f & " " & $aSize[$s] & " " & $i & " " & StringFormat("%.9g %.9g %.9g %.9g", DllStructGetData($aM[0], "Width"), _
+                        DllStructGetData($aM[0], "Height"), DllStructGetData($aD[0], "Width"), DllStructGetData($aD[0], "Height")))
+            Next
+            _GDIPlus_StringFormatDispose($hFmt)
+            _GDIPlus_FontDispose($hFont)
+        Next
+    Next
+    Finish("largeurs")
 EndFunc
 
 ; Placement au quart de pixel : 8 decalages par rangee, une rangee par taille, une image par alignement.

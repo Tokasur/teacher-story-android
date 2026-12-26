@@ -107,7 +107,7 @@ public final class Gdip {
         int comp;
         int text;
         private boolean dirty = true;
-        private boolean shifted;
+        private float shift;
 
         Gfx(Img img) {
             this.img = img;
@@ -120,10 +120,20 @@ public final class Gdip {
 
         void touch() { dirty = true; }
 
+        /** Surface pour les images et les textes. */
+        Canvas canvas() { return canvas(0); }
+
+        /**
+         * Surface pour les formes. Sans lissage, un bord qui passe pile par le centre d'un pixel compte à gauche et
+         * en haut dans GDI+, à droite et en bas dans Android : on décale d'un soixante-quatrième de pixel.
+         */
+        Canvas shapes() { return canvas(aa(this) ? 0 : -1 / 64f); }
+
         /** Met la transformation et la découpe courantes sur la surface. */
-        Canvas canvas() {
-            if (dirty) {
+        private Canvas canvas(float shift) {
+            if (dirty || shift != this.shift) {
                 dirty = false;
+                this.shift = shift;
                 c.restoreToCount(1);
                 c.save();
                 for (Clip k : clip) {
@@ -133,12 +143,10 @@ public final class Gdip {
                     } else if (k.exclude) c.clipOutPath(k.path);
                     else c.clipPath(k.path);
                 }
-                if (half()) c.setMatrix(m);
-                else {
-                    Matrix s = new Matrix(m);
-                    s.postTranslate(0.5f, 0.5f);
-                    c.setMatrix(s);
-                }
+                Matrix s = new Matrix(m);
+                if (!half()) shift += 0.5f;
+                s.postTranslate(shift, shift);
+                c.setMatrix(s);
             }
             return c;
         }
@@ -1030,21 +1038,21 @@ public final class Gdip {
         Gfx g = gfx(o);
         if (g == null || !(b instanceof Brush)) return fail(2);
         rect(x, y, w, h);
-        if (DST.right > DST.left && DST.bottom > DST.top) g.canvas().drawRect(DST, fill(g, b));
+        if (DST.right > DST.left && DST.bottom > DST.top) g.shapes().drawRect(DST, fill(g, b));
         return done();
     }
 
     public static Object _gdiplus_graphicsfillellipse(Object o, Object x, Object y, Object w, Object h, Object b) {
         Gfx g = gfx(o);
         if (g == null || !(b instanceof Brush)) return fail(2);
-        g.canvas().drawOval(rect(x, y, w, h), fill(g, b));
+        g.shapes().drawOval(rect(x, y, w, h), fill(g, b));
         return done();
     }
 
     public static Object _gdiplus_graphicsfillpath(Object o, Object p, Object b) {
         Gfx g = gfx(o);
         if (g == null || !(b instanceof Brush) || !(p instanceof PathH)) return fail(2);
-        g.canvas().drawPath(((PathH) p).p, fill(g, b));
+        g.shapes().drawPath(((PathH) p).p, fill(g, b));
         return done();
     }
 
@@ -1065,13 +1073,13 @@ public final class Gdip {
     public static Object _gdiplus_graphicsfillpolygon(Object o, Object pts, Object b) {
         Gfx g = gfx(o);
         if (g == null || !(b instanceof Brush)) return fail(2);
-        g.canvas().drawPath(poly(pts, true), fill(g, b));
+        g.shapes().drawPath(poly(pts, true), fill(g, b));
         return done();
     }
 
     private static Object stroke(Gfx g, Path p, Pen pen) {
-        Canvas c = g.canvas();
-        if (pen.inset) {
+        Canvas c = g.shapes();
+        if (pen.inset && pen.w > 1) {
             // Trait à l'intérieur : deux fois plus large, découpé par la forme.
             int n = c.save();
             c.clipPath(p);
@@ -1114,7 +1122,7 @@ public final class Gdip {
     public static Object _gdiplus_graphicsdrawline(Object o, Object x1, Object y1, Object x2, Object y2, Object pen) {
         Gfx g = gfx(o);
         if (g == null || !(pen instanceof Pen)) return fail(2);
-        g.canvas().drawLine((float) Rt.d(x1), (float) Rt.d(y1), (float) Rt.d(x2), (float) Rt.d(y2), line(g, (Pen) pen));
+        g.shapes().drawLine((float) Rt.d(x1), (float) Rt.d(y1), (float) Rt.d(x2), (float) Rt.d(y2), line(g, (Pen) pen));
         return done();
     }
 
@@ -1534,12 +1542,12 @@ public final class Gdip {
         dll("GdipDrawEllipse", a -> status(_gdiplus_graphicsdrawellipse(a[0], a[2], a[3], a[4], a[5], a[1])));
         dll("GdipFillPolygon", a -> {
             Gfx g = gfx(a[0]);
-            g.canvas().drawPath(points(a[2], Rt.i(a[3]), true), fill(g, a[1]));
+            g.shapes().drawPath(points(a[2], Rt.i(a[3]), true), fill(g, a[1]));
             return zero();
         });
         dll("GdipDrawLines", a -> {
             Gfx g = gfx(a[0]);
-            g.canvas().drawPath(points(a[2], Rt.i(a[3]), false), line(g, (Pen) a[1]));
+            g.shapes().drawPath(points(a[2], Rt.i(a[3]), false), line(g, (Pen) a[1]));
             return zero();
         });
         dll("GdipFillRectanglesI", a -> {
@@ -1548,7 +1556,7 @@ public final class Gdip {
             ByteBuffer b = Mem.block(p).b;
             int o = Mem.off(p);
             Paint q = fill(g, a[1]);
-            Canvas c = g.canvas();
+            Canvas c = g.shapes();
             for (int i = 0; i < Rt.i(a[3]); i++, o += 16) {
                 int x = b.getInt(o), y = b.getInt(o + 4);
                 c.drawRect(x, y, x + b.getInt(o + 8), y + b.getInt(o + 12), q);
