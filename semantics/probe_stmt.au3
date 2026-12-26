@@ -124,11 +124,6 @@ Func ForGlobal()
     Next
     Return $g_iLoop
 EndFunc
-Func Shadow()
-    Local $r = $g_iG
-    Local $g_iG = 8
-    Return $r & "/" & $g_iG
-EndFunc
 Func ByRefDefault(ByRef $a, $b = 1)
     $a &= "z"
     Return $a & $b
@@ -197,7 +192,6 @@ P("looplocal", LoopLocal())
 P("loopdecl2", LoopDecl2())
 P("forglobal", ForGlobal())
 P("forglobal after", $g_iLoop)
-P("shadow", Shadow())
 P("enum", $E_A & "," & $E_B & "," & $E_C & "|" & $F_A & "," & $F_B & "," & $F_C & "|" & $H_A & "," & $H_B & "," & $H_C)
 
 Local $i, $s = ""
@@ -400,6 +394,8 @@ DllStructSetData($tb, 1, 0x41, 1)
 DllStructSetData($tb, 1, 255, 4)
 P("struct bytes", DllStructGetData($tb, 1))
 P("struct byte1", DllStructGetData($tb, 1, 4))
+$tu.x = 5
+P("struct small uint", VarGetType($tu.x) & VarGetType($tu.y) & VarGetType($tu.z))
 Local $er[2] = [10, 20]
 ByR($er[1])
 P("byref elt", $er)

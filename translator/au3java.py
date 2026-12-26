@@ -287,6 +287,9 @@ class Program:
             if n and n[0] == 'assign' and n[2][0] == 'var' and n[2][1] not in self.globals:
                 names.add(n[2][1])
         walk(f.body, assigned)
+        hidden = {n for n in names if n in self.globals} - {p[0] for p in f.params}
+        if hidden:       # AutoIt lit la globale jusqu'à la déclaration locale : cas non traduit
+            self.warn(f.name, 'locales homonymes de globales : ' + ', '.join(sorted(hidden)))
         return names - glob
 
     def collect_assigned(self, body, scope, out):
@@ -365,6 +368,7 @@ class ClassWriter:
         self.p, self.u = prog, unit
         self.pool, self.fields, self.extra = {}, [], []
         self.n = 0
+        self.elements = None
 
     def where(self, line=None):
         return '%s:%s' % (self.u.fp.name, line or self.line)
@@ -498,6 +502,8 @@ class ClassWriter:
                                      self.as_bool(self.ex(b))), BOOL)
         a, b = self.ex(a), self.ex(b)
         if op == '&':
+            if a.t == b.t == OBJ:
+                return E('Rt.cat(%s, %s)' % (a.c, b.c))
             return E('(%s + %s)' % (self.as_str(a), self.as_str(b)), STR)
         if op == '/':
             if b.lit:
@@ -578,6 +584,13 @@ class ClassWriter:
                 return self.globalname(g)
         if a[0] in ('idx', 'dot'):
             self.p.byref_elements += 1
+            if self.elements is None:
+                self.p.warn(self.where(), 'élément passé par référence hors d\'un appel simple')
+            elif a[0] == 'idx':
+                r = 'r%d' % self.uid()
+                self.emit('final Ref %s = new Ref(%s);' % (r, self.ex(a).c))
+                self.elements.append(('assign', self.line, a, '=', ('java', r + '.v')))
+                return r
         return 'new Ref(%s)' % self.obj(self.ex(a))
 
     def builtin(self, name, args):
@@ -736,11 +749,18 @@ class ClassWriter:
             self.store(name, 'Rt.redim(%s, %s)' % (self.x_var(name).c, ', '.join(self.as_int(self.ex(d)) for d in dims)))
 
     def s_expr(self, e):
+        self.elements = []
         x = self.ex(e)
+        after, self.elements = self.elements, None
         while e[0] == 'paren':
             e = e[1]
         if e[0] in ('call', 'callv'):
+            if self.top and self.p.guard and self.u is self.p.main:
+                self.emit('Rt.guard(%s, () -> %s);' % (jstr(str(e[1])), x.c))
+                return
             self.emit(x.c + ';')
+            for st in after:
+                self.s_assign(*st[2:])
         else:
             self.emit('Rt.nop(%s);' % self.obj(x, False))
 
@@ -1084,8 +1104,9 @@ def write(path, text):
         f.write(text)
 
 
-def translate(main, package, out, dirs):
+def translate(main, package, out, dirs, guard=False):
     prog = Program(RuntimeIndex(dirs))
+    prog.guard = guard
     prog.byref_elements = 0
     root = os.path.dirname(os.path.realpath(main))
     prog.main = prog.load(main, root)
@@ -1142,12 +1163,16 @@ def main():
     ap.add_argument('package')
     ap.add_argument('out')
     ap.add_argument('--exprs', action='store_true')
+    ap.add_argument('--guard', action='store_true', help='isole chaque appel de premier niveau (tests)')
     ap.add_argument('--strict', action='store_true', help='échoue s\'il manque une fonction')
     ap.add_argument('--runtime', action='append')
     a = ap.parse_args()
     here = os.path.dirname(os.path.realpath(__file__))
     dirs = a.runtime or [os.path.join(here, '..', 'runtime', 'src', 'main', 'java')]
-    prog = (translate_exprs if a.exprs else translate)(a.source, a.package, a.out, dirs)
+    if a.exprs:
+        prog = translate_exprs(a.source, a.package, a.out, dirs)
+    else:
+        prog = translate(a.source, a.package, a.out, dirs, a.guard)
     for w in prog.warnings:
         print('attention :', w)
     for name, where in sorted(prog.missing.items(), key=lambda x: -len(x[1])):

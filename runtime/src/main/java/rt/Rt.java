@@ -223,6 +223,16 @@ public final class Rt {
 
     // ------------------------------------------------------------- opérateurs
 
+    /** Opérateur & : du texte, sauf entre deux Binary. */
+    public static Object cat(Object a, Object b) {
+        if (a instanceof Bin && b instanceof Bin) {
+            byte[] x = ((Bin) a).b, y = ((Bin) b).b, r = java.util.Arrays.copyOf(x, x.length + y.length);
+            System.arraycopy(y, 0, r, x.length, y.length);
+            return new Bin(r);
+        }
+        return s(a).concat(s(b));
+    }
+
     private static boolean isInt(Object o) { return o instanceof Integer || o instanceof Long || o instanceof Ptr; }
 
     /** Opérande gauche : un texte y prend le type du nombre qu'il contient. */
@@ -589,6 +599,27 @@ public final class Rt {
     public static Object missing(String name, Object... a) {
         throw new UnsupportedOperationException("Fonction AutoIt pas encore fournie : " + name);
     }
+
+    /** Lance une suite de tests ; une erreur est signalée sans arrêter les suivantes. */
+    public static void guard(String name, Runnable r) {
+        try {
+            r.run();
+        } catch (AuError.Exit e) {
+            throw e;
+        } catch (RuntimeException e) {
+            guarded++;
+            StackTraceElement at = e.getStackTrace()[0];
+            for (StackTraceElement x : e.getStackTrace()) {
+                if (x.getClassName().startsWith("gen.")) {
+                    at = x;
+                    break;
+                }
+            }
+            System.out.println("ARRET " + name + " : " + e + " @ " + at);
+        }
+    }
+
+    public static int guarded;
 
     public static void nop(Object o) { }
 

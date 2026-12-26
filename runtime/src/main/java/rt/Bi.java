@@ -390,8 +390,8 @@ public final class Bi {
             return Rt.b(0);
         }
         if (flag == 1) {
-            if ((long) min == (long) max) return Rt.norm((long) min);
-            return Rt.norm((long) (unit() * ((long) max - (long) min + 1)) + (long) min);
+            long lo = (long) min, hi = (long) max;
+            return Rt.norm(lo == hi ? lo : lo + (mt() >>> 1) % (hi - lo + 1));
         }
         if (min == max) return min;
         return unit() * (max - min) + min;
