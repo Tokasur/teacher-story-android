@@ -71,6 +71,19 @@ Func ErrBuiltin()
     Local $x = StringLen("abc")
     Return 1
 EndFunc
+Func ErrLeak()
+    Err(6)
+    Return 1
+EndFunc
+Func ErrRead()
+    SetError(4, 5)
+    Local $x = @error
+    Return $x
+EndFunc
+Func ErrUserAfter()
+    SetError(4, 5)
+    Return Sum(1)
+EndFunc
 Func SeeErr()
     Return @error & "/" & @extended
 EndFunc
@@ -399,4 +412,17 @@ Local $sb = StringSplit("a|b", "|", 3)
 P("split3", $sb)
 P("ret sci", 1e15 & "|" & 123456789012345.6 & "|" & 0.00001234 & "|" & 1234567890123456789 & "|" & -1.5e-10)
 P("map nested idx", $mn["arr"][1])
+ErrLeak()
+$keep = @error & "/" & @extended
+P("ErrLeak", $keep)
+ErrRead()
+$keep = @error & "/" & @extended
+P("ErrRead", $keep)
+ErrUserAfter()
+$keep = @error & "/" & @extended
+P("ErrUserAfter", $keep)
+P("truth arr", ($a2 ? 1 : 0) & ($m ? 1 : 0) & (Binary("0x00") ? 1 : 0) & (Binary("") ? 1 : 0) & (Sum ? 1 : 0))
+P("cmp arr", ($a2 = "") & ($a2 == "") & ($m = 0) & ($a2 = $a2))
+P("str arr", "[" & $a2 & "|" & $m & "|" & Sum & "]")
+P("cmp bin", (Binary("0x41") = "0x41") & (Binary("0x41") = Binary("0x41")) & (Binary("0x41") = "A"))
 FileClose($g_hOut)
