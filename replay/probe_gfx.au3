@@ -15,7 +15,10 @@ FileDelete($g_sOut & "\mesures.txt")
 FileDelete($g_sOut & "\largeurs.txt")
 _GDIPlus_Startup()
 Main()
-If Not FileExists("/system") And FileExists("C:\Windows\Fonts\arial.ttf") Then FontMetrics()
+If Not FileExists("/system") And FileExists("C:\Windows\Fonts\arial.ttf") Then
+    FontMetrics()
+    CharPlaces()
+EndIf
 _GDIPlus_Shutdown()
 
 Func Begin($iW, $iH, $iColor = 0xFFFFFFFF)
@@ -346,8 +349,8 @@ Func Blurs()
         Finish("bord_" & $i)
     Next
     ; Un coin plein, pour lire l'etalement dans les deux sens selon le rayon et la taille de l'image.
-    Local $aCoin[17] = [2, 5, 8, 10, 12, 14, 15, 16, 17, 18, 19, 20, 22, 25, 30, 38.4, 60]
-    For $i = 0 To 16
+    Local $aCoin[12] = [2, 5, 8, 12, 19, 19.2, 19.5, 19.9, 20, 25, 38.4, 60]
+    For $i = 0 To 11
         For $j = 0 To 1
             Begin($j ? 400 : 200, $j ? 300 : 200, 0)
             $hB = _GDIPlus_BrushCreateSolid(0xFF000000)
@@ -467,4 +470,44 @@ Func FontMetrics()
     Next
     _WinAPI_DeleteDC($hDC)
     FileWrite($g_sOut & "\arial.txt", $sOut)
+EndFunc
+
+; Place de chaque lettre d'Arial dans un mot : GDI+ resserre ou ecarte les lettres calees sur la grille.
+Func CharPlaces()
+    Local $aText[12] = ["Classement", "Chez soi", "Forums", "Jouer", "Objectifs", "Aucun redoublant", "(reste 4 cours)", "Soir", "/ 20", "Millimetre", "mmmmmm", "iiiiiiiiii"]
+    Local $sLog = $g_sOut & "\places.txt"
+    FileDelete($sLog)
+    Local $hBrush = _GDIPlus_BrushCreateSolid(0xFF000000)
+    For $iStyle = 0 To 1
+        For $iPx = 9 To 24
+            Begin(300, 12 * 40)
+            Modes(5, 2, 0, 1)
+            Local $hFont = _GDIPlus_FontCreate($g_ahFam[0], $iPx, $iStyle, 2)
+            For $t = 0 To 11
+                Local $iLen = StringLen($aText[$t]), $aRanges[$iLen + 1][2]
+                $aRanges[0][0] = $iLen
+                For $i = 1 To $iLen
+                    $aRanges[$i][0] = $i - 1
+                    $aRanges[$i][1] = 1
+                Next
+                Local $hFmt = _GDIPlus_StringFormatCreate()
+                _GDIPlus_StringFormatSetMeasurableCharacterRanges($hFmt, $aRanges)
+                Local $tLay = _GDIPlus_RectFCreate(4, $t * 40 + 2, 1000, 100)
+                _GDIPlus_GraphicsDrawStringEx($g_hG, $aText[$t], $hFont, $tLay, $hFmt, $hBrush)
+                Local $aRgn = _GDIPlus_GraphicsMeasureCharacterRanges($g_hG, $aText[$t], $hFont, $tLay, $hFmt)
+                Local $sLine = $iStyle & " " & $iPx & " " & $t
+                For $i = 1 To $iLen
+                    Local $tB = _GDIPlus_RectFCreate()
+                    DllCall($__g_hGDIPDll, "int", "GdipGetRegionBounds", "handle", $aRgn[$i], "handle", $g_hG, "struct*", $tB)
+                    $sLine &= " " & StringFormat("%.4g:%.4g", DllStructGetData($tB, "X"), DllStructGetData($tB, "Width"))
+                    _GDIPlus_RegionDispose($aRgn[$i])
+                Next
+                FileWriteLine($sLog, $sLine)
+                _GDIPlus_StringFormatDispose($hFmt)
+            Next
+            _GDIPlus_FontDispose($hFont)
+            Finish("places_" & $iStyle & "_" & $iPx)
+        Next
+    Next
+    _GDIPlus_BrushDispose($hBrush)
 EndFunc
