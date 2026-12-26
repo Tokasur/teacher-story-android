@@ -16,6 +16,8 @@ public final class Rt {
 
     public static int err;
     public static int ext;
+    /** @error vient d'un SetError de la fonction en cours : lui seul survit au Return. */
+    public static boolean own;
     /** Jamais modifié ; non final pour que javac n'y voie pas une boucle sans fin. */
     public static boolean yes = true;
 
@@ -152,7 +154,7 @@ public final class Rt {
         if (o instanceof Integer) return Integer.toString((Integer) o);
         if (o instanceof Double) return s((double) (Double) o);
         if (o instanceof Boolean) return (Boolean) o ? "True" : "False";
-        if (o instanceof Arr || o instanceof AMap) return "";
+        if (o instanceof Arr || o instanceof AMap || o instanceof Fn) return "";
         return String.valueOf(o);
     }
 
@@ -216,7 +218,6 @@ public final class Rt {
         if (o instanceof Double) return (Double) o != 0;
         if (o instanceof Long) return (Long) o != 0;
         if (o instanceof Bin) return ((Bin) o).b.length > 0;
-        if (o instanceof Fn) return true;
         if (o instanceof Ptr) return ((Ptr) o).a != 0;
         return false;
     }
@@ -353,7 +354,7 @@ public final class Rt {
         if (a instanceof Boolean || b instanceof Boolean) return t(a) == t(b);
         if (a instanceof Arr || b instanceof Arr || a instanceof AMap || b instanceof AMap) return false;
         if (a instanceof Fn || b instanceof Fn) return a == b;
-        if (a instanceof Bin || b instanceof Bin) return s(a).equalsIgnoreCase(s(b));
+        if (a instanceof Bin || b instanceof Bin) return java.util.Arrays.equals(Bi.bytes(a), Bi.bytes(b));
         Number x = num(a), y = num(b);
         if (x instanceof Double || y instanceof Double) return x.doubleValue() == y.doubleValue();
         return x.longValue() == y.longValue();
@@ -545,6 +546,30 @@ public final class Rt {
 
     // --------------------------------------------------------------- fonctions
 
+    /** Entrée dans une fonction. */
+    public static void enter() {
+        err = 0;
+        ext = 0;
+        own = false;
+    }
+
+    /** Sortie d'une fonction qui emploie SetError. */
+    public static Object ret(Object v) {
+        if (!own) {
+            err = 0;
+            ext = 0;
+        }
+        own = false;
+        return v;
+    }
+
+    /** Sortie d'une fonction sans SetError. */
+    public static Object ret0(Object v) {
+        err = 0;
+        ext = 0;
+        return v;
+    }
+
     /** Aiguillage d'un fichier traduit : appelle sa fonction numéro id. */
     public interface Disp {
         Object call(int id, Object[] a);
@@ -587,7 +612,7 @@ public final class Rt {
 
     /** Call("nom", ...) et variables de fonction. */
     public static Object call(Object f, Object... a) {
-        Entry e = FUNCS.get(s(f).toLowerCase());
+        Entry e = FUNCS.get((f instanceof Fn ? ((Fn) f).name : s(f)).toLowerCase());
         if (e == null || e.disp == null || a.length < e.min || a.length > e.max) {
             err = 0xDEAD;
             ext = 0xBEEF;

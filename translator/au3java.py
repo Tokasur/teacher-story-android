@@ -774,14 +774,14 @@ class ClassWriter:
             self.emit('if (Rt.yes) return;')
             return
         if e is None:
-            self.emit('if (true) return Rt.b(0);')
+            self.emit('if (true) return Rt.%s(Rt.b(0));' % self.ret)
             return
         x = self.ex(e)
         dying = e[0] == 'var' and e[1] in self.scope and e[1] not in self.statics and e[1] not in self.boxed
         if x.t == 'V':
             self.emit(x.c + ';')
             x = E('Rt.b(1)')
-        self.emit('if (true) return %s;' % self.obj(x, not dying))
+        self.emit('if (true) return Rt.%s(%s);' % (self.ret, self.obj(x, not dying)))
 
     def s_exit(self, e):
         self.emit('if (true) throw Rt.exit(%s);' % ('0' if e is None else self.as_int(self.ex(e))))
@@ -986,6 +986,8 @@ class ClassWriter:
         self.fid = self.uid()
         self.scope, self.boxed = f.scope, f.boxed
         self.line = f.line
+        sets = [n for n in find(f.body, 'call') if n[1] in ('seterror', 'setextended')]
+        self.ret = 'ret' if sets else 'ret0'
         self.locals_info(f)
         params = [p[0] for p in f.params]
         sig = ', '.join('%s v_%s' % ('Ref' if p[1] else 'Object', p[0] + ('_' if not p[1] and p[0] in f.boxed else ''))
@@ -1003,8 +1005,7 @@ class ClassWriter:
                 self.emit('    final Ref v_%s = new Ref();' % name)
             else:
                 self.emit('    Object v_%s = "";' % name)
-        self.emit('    Rt.err = 0;')
-        self.emit('    Rt.ext = 0;')
+        self.emit('    Rt.enter();')
         self.block(f.body)
         body = self.out[body_start:]
         for u in range(f.min, len(f.params)):       # paramètres facultatifs : une surcharge par nombre d'arguments
@@ -1018,7 +1019,7 @@ class ClassWriter:
                 f.java, ', '.join('%s v_%s' % ('Ref' if p[1] else 'Object', p[0]) for p in f.params[:u]),
                 f.java, ', '.join(args + dflt)))
         return ['    /** %s, ligne %d. */' % (f.name, f.line), '    public static Object %s(%s) {' % (f.java, sig)] + \
-            body + ['        return Rt.b(0);', '    }', '']
+            body + ['        return Rt.%s(Rt.b(0));' % self.ret, '    }', '']
 
     def locals_info(self, f):
         """Constantes et variables Static de la fonction, nombre d'emplois de chaque variable."""

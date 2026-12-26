@@ -207,7 +207,7 @@ public final class Mem {
             case 's': return Rt.b(b.getShort(o));
             case 'w': return Rt.b(b.getShort(o) & 0xFFFF);
             case 'i': return Rt.b(b.getInt(o));
-            case 'u': return Rt.norm(b.getInt(o) & 0xFFFFFFFFL);
+            case 'u': return b.getInt(o) & 0xFFFFFFFFL;
             case 'l': return b.getLong(o);
             case 'p': return new Ptr(b.getLong(o));
             case 'f': return (double) b.getFloat(o);

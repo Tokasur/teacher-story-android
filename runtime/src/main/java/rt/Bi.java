@@ -25,6 +25,7 @@ public final class Bi {
     private static void ok() {
         Rt.err = 0;
         Rt.ext = 0;
+        Rt.own = false;
     }
 
     private static void fail(int code) {
@@ -39,12 +40,14 @@ public final class Bi {
     public static Object seterror(int e, int x) {
         Rt.err = e;
         Rt.ext = x;
+        Rt.own = true;
         return Rt.b(1);
     }
 
     public static Object seterror(int e, int x, Object ret) {
         Rt.err = e;
         Rt.ext = x;
+        Rt.own = true;
         return ret;
     }
 
@@ -53,6 +56,7 @@ public final class Bi {
     public static Object setextended(int x, Object ret) {
         Rt.err = 0;
         Rt.ext = x;
+        Rt.own = true;
         return ret;
     }
 
@@ -111,7 +115,7 @@ public final class Bi {
 
     public static String funcname(Object f) {
         ok();
-        return Rt.s(f);
+        return f instanceof Fn ? ((Fn) f).name : "";
     }
 
     // ----------------------------------------------------------------- nombres
