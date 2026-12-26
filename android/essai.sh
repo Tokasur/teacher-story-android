@@ -6,6 +6,8 @@ APP=fr.tokasur.teacherstory.essai
 mkdir -p essai
 adb install -r "$APK"
 adb logcat -c
+# Sans l'aide « plein écran » d'Android, qui recevrait le premier toucher à la place du jeu.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
 sleep 30
 adb exec-out screencap -p > essai/1-demarrage.png
@@ -44,8 +46,9 @@ adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
 sleep 20
 verifier 6-reprise
 
-# Retour immédiat dans l'application.
+# Retour dans l'application avant la fin de l'ancien processus.
 adb shell input keyevent KEYCODE_HOME
+sleep 0.7
 adb shell am start -n $APP/fr.tokasur.teacherstory.MainActivity
 sleep 20
 verifier 7-retour-immediat
