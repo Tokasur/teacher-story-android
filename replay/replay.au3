@@ -124,11 +124,12 @@ Func Replay_PlayDice()
     PadTargets_Build()
     Local $iDice = Replay_Dice(100), $sKey = ""
     Local $iX = Replay_Dice($g_tEngine[$ENGINE_LOGICAL_WIDTH]), $iY = Replay_Dice($g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-    If StringLeft($g_sPadTargetsScreen, 4) <> "game" And $iDice >= 85 Then
-        ; Bouton Jouer : hors du jeu, le hasard resterait dans les menus.
-        $sKey = "jouer"
-        $iX = Int($g_aOutUiTopBarIconRects[0][0] + $g_aOutUiTopBarIconRects[0][2] / 2)
-        $iY = Int($g_aOutUiTopBarIconRects[0][1] + $g_aOutUiTopBarIconRects[0][3] / 2)
+    If $iDice >= (StringLeft($g_sPadTargetsScreen, 4) = "game" ? 97 : 85) Then
+        ; Boutons du haut : une page depuis le jeu, le jeu depuis une page.
+        Local $iIcon = (StringLeft($g_sPadTargetsScreen, 4) = "game" ? 1 + Replay_Dice(3) : 0)
+        $sKey = "haut." & $iIcon
+        $iX = Int($g_aOutUiTopBarIconRects[$iIcon][0] + $g_aOutUiTopBarIconRects[$iIcon][2] / 2)
+        $iY = Int($g_aOutUiTopBarIconRects[$iIcon][1] + $g_aOutUiTopBarIconRects[$iIcon][3] / 2)
     ElseIf $g_iPadTargetCount > 0 And $iDice < 90 Then
         Local $i = Replay_Dice($g_iPadTargetCount)
         $sKey = $g_aPadTargets[$i][$PAD_TGT_KEY]

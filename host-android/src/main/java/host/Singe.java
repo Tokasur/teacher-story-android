@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import rt.Bi;
 import rt.Gdip;
 import rt.Rt;
+import rt.Sql;
 import rt.Ui;
 
 /**
@@ -21,7 +22,8 @@ import rt.Ui;
  * font une seconde de jeu.
  *
  * <p>Propriétés : jeu.graine ; jeu.images, nombre d'images avant l'arrêt ; jeu.fin, « coupure » pour s'arrêter net comme
- * un processus tué, « quitter » pour passer par la fermeture du jeu ; jeu.jours, décalage de la date ;
+ * un processus tué, « quitter » pour passer par la fermeture du jeu ; jeu.coupe, numéro de l'écriture dans la sauvegarde
+ * juste avant laquelle s'arrêter net, compté depuis la première image s'il est négatif ; jeu.jours, décalage de la date ;
  * jeu.photo, fichier où enregistrer la dernière image.
  */
 public final class Singe implements Consumer<Bitmap> {
@@ -35,11 +37,14 @@ public final class Singe implements Consumer<Bitmap> {
     private int n;
     private int wait;
     private long calls;
+    private int writes;
+    private int played;
 
     public Singe() {
         Bi.clock = () -> 1000 + n * 1000 / 60.0 + ++calls * 1e-4;
         Bi.srandom(Long.getLong("jeu.graine", 1));
         Bi.dayShift = Integer.getInteger("jeu.jours", 0);
+        countWrites();
         Ui.host = new Ui.Host() {
             @Override public int[] cursor() { return cursor.clone(); }
 
@@ -47,7 +52,7 @@ public final class Singe implements Consumer<Bitmap> {
 
             @Override public void enlarge() { }
         };
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("dernières actions : " + trace)));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println(writes + " écritures, dont " + played + " en jouant ; dernières actions : " + trace)));
     }
 
     @Override public void accept(Bitmap b) {
@@ -93,6 +98,29 @@ public final class Singe implements Consumer<Bitmap> {
         events.add(new int[] {x, y, 0, 0});
         trace.add(n + " " + t[0] + " " + key + (right ? " (droit) " : " ") + x + "," + y);
         if (trace.size() > 12) trace.poll();
+    }
+
+    private void countWrites() {
+        int stop = Integer.getInteger("jeu.coupe", 0);
+        Sql.Engine engine = Sql.engine;
+        Sql.engine = path -> {
+            Sql.Db db = engine.open(path);
+            return new Sql.Db() {
+                @Override public void exec(String sql) throws Exception {
+                    writes++;
+                    if (n > 0) played++;
+                    if (writes == stop || stop < 0 && played == -stop) {
+                        System.out.println("coupure avant : " + sql.substring(0, Math.min(100, sql.length())).replaceAll("\\s+", " "));
+                        Runtime.getRuntime().halt(0);
+                    }
+                    db.exec(sql);
+                }
+
+                @Override public Sql.Cursor query(String sql) throws Exception { return db.query(sql); }
+
+                @Override public void close() throws Exception { db.close(); }
+            };
+        };
     }
 
     private static void photo(Bitmap b) {

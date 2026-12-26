@@ -5,7 +5,7 @@ name: Captures Windows
 on:
   workflow_dispatch:
   push:
-    paths: [ 'replay/**', '.github/workflows/capture-windows.yml', 'upstream' ]
+    paths: [ 'replay/**', '!replay/compare*', '!replay/parties.json', '.github/workflows/capture-windows.yml', 'upstream' ]
 
 permissions:
   contents: write

@@ -10,7 +10,8 @@ La copie est la meme pour le vrai AutoIt (Windows) et pour le Java traduit :
 - la date, l'heure et la langue sont fixes, le tirage aleatoire part d'une graine fixe ;
 - chaque tirage est note, pour trouver ou deux parties divergent ;
 - la souris suit le scenario (scenario.au3) ;
-- des images et l'etat du jeu sont enregistres aux moments choisis.
+- des images et l'etat du jeu sont enregistres aux moments choisis ;
+- le rapport de bug et le zoom de la fenetre, sans effet sur Android (ECARTS.md), n'en ont pas non plus ici.
 Rien d'autre n'est change : un ecart entre les deux versions vient du portage.
 """
 import os
@@ -21,6 +22,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 DATE = {'YEAR': '"2026"', 'MON': '"12"', 'MDAY': '"15"', 'HOUR': '"10"', 'MIN': '"30"', 'SEC': '"25"', 'MSEC': '"500"'}
+
+INERT = {'BugReportUi.au3': 'Func BugReportUi_Open()', 'WindowZoom.au3': 'Func WindowZoom_SetZoom($iZoom)'}
 
 
 def split_code(line):
@@ -116,6 +119,8 @@ def main():
             names += global_names(text)
             text = nl.join(''.join(trace_draws(patch_code(t), '%s:%d' % (f, n)) if code else t for code, t in split_code(l))
                            for n, l in enumerate(text.split(nl), 1))
+            if f in INERT:
+                text = replace_once(text, INERT[f] + nl, INERT[f] + nl + '    If True Then Return False' + nl)
             if f == 'main.au3':
                 m = '$g_tScene = Scene_CreateState()' + nl
                 text = replace_once(text, nl + m, nl + 'Replay_Start()' + nl + m)

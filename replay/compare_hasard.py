@@ -6,7 +6,12 @@ moment enregistré.
 """
 import glob
 import os
+import re
 import sys
+
+# Numéros de fenêtres, de bibliothèques et de mémoire de Windows ; zoom permis par la taille de l'écran ; compteur
+# gardé en mémoire, à -1 quand il est à relire dans la sauvegarde.
+OTHER = re.compile(r'\$g_h[A-Z]\w*$|\$g_a\w+Proc$|\$g_iWindowZoomMax$|\$g_sOutUiVolumeButtonsKey$|\$g_iCompletedMissionCount$')
 
 
 def lines(folder, name):
@@ -33,7 +38,7 @@ def main():
         if not b:
             print(n, 'absent en Java')
             continue
-        gaps = [k for k in a if a[k] != b.get(k)]
+        gaps = [k for k in a if a[k] != b.get(k) and not OTHER.match(k)]
         print('%s : %d variables, %d différentes' % (n[:5], len(a), len(gaps)))
         for k in gaps:
             if k not in known:
