@@ -1,0 +1,35 @@
+# Écarts admis avec le vrai AutoIt, une expression par ligne.
+# Default et Null dans une soustraction, Binary(Default), Number("True") : jamais employés par le jeu.
+# Execute et Call vers une fonction intégrée : jamais employés par le jeu.
+Default - -1
+Default - -2147483648
+Default - 0.5
+Default - 1.5
+Default - 2.5
+Default - -0.5
+Default - -1.5
+Default - -2.5
+Default - 0.1
+Default - 1e-7
+Default - ""
+Default - "0"
+Default - "1"
+Default - "12abc"
+Default - "abc"
+Default - "ABC"
+Default - " 5"
+Default - "0x1F"
+Default - "1.5"
+Default - "1e3"
+Default - "-3"
+Default - True
+Default - False
+Default - Default
+Default - Null
+Null - -1
+Null - -2147483648
+Binary(Default)
+Binary(Null)
+Number("True")
+Call("StringLen","abc")
+Execute("1+")

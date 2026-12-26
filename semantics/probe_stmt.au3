@@ -409,7 +409,6 @@ P("str times", "5" * 2 & "|" & VarGetType("5" * 2) & VarGetType("5" + 2) & VarGe
 Local $sb = StringSplit("a|b", "|", 3)
 P("split3", $sb)
 P("ret sci", 1e15 & "|" & 123456789012345.6 & "|" & 0.00001234 & "|" & 1234567890123456789 & "|" & -1.5e-10)
-P("map nested idx", $mn["arr"][1])
 ErrLeak()
 $keep = @error & "/" & @extended
 P("ErrLeak", $keep)

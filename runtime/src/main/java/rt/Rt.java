@@ -132,13 +132,18 @@ public final class Rt {
     /** Entier 32 bits (indices, opérations de bits, paramètres entiers). */
     public static int i(Object o) {
         if (o instanceof Integer) return (Integer) o;
-        Number n = num(o);
-        return n instanceof Double ? (int) (long) (double) n : (int) n.longValue();
+        if (o instanceof Double) return i((double) (Double) o);
+        if (o instanceof String) o = Bi.int_(o);
+        return (int) num(o).longValue();
     }
 
     public static int i(int i) { return i; }
 
-    public static int i(double x) { return (int) (long) x; }
+    /** Hors des 32 bits, le processeur rend -2147483648. */
+    public static int i(double x) {
+        int r = (int) x;
+        return r != Integer.MAX_VALUE && x == x ? r : x >= 0 && x < 2147483648.0 ? r : Integer.MIN_VALUE;
+    }
 
     public static long l(Object o) { return num(o).longValue(); }
 
@@ -169,6 +174,11 @@ public final class Rt {
             if (t.length() <= 15) return t;
         }
         return fmtG(x, 15);
+    }
+
+    /** Équivalent du %.17g de C : valeur exacte, pour les comparaisons. */
+    public static String g17(double x) {
+        return Double.isNaN(x) || Double.isInfinite(x) ? s(x) : fmtG(x, 17);
     }
 
     static String fmtG(double x, int prec) {
@@ -222,7 +232,10 @@ public final class Rt {
         if (a instanceof Integer && b instanceof Integer) return add((int) (Integer) a, (int) (Integer) b);
         if (a instanceof Double && b instanceof Double) return (Double) a + (Double) b;
         if (a == Kw.DEFAULT && isInt(b)) return d(a) + d(b);
-        if (isInt(b) && isInt(a = left(a))) return norm(l(a) + l(b));
+        if (isInt(b) && isInt(a = left(a))) {
+            long r = l(a) + l(b);
+            return a instanceof Long || b instanceof Long ? (Object) Long.valueOf(r) : norm(r);
+        }
         return d(a) + d(b);
     }
 
@@ -246,7 +259,10 @@ public final class Rt {
     public static Object sub(Object a, Object b) {
         if (a instanceof Integer && b instanceof Integer) return sub((int) (Integer) a, (int) (Integer) b);
         if (a instanceof Double && b instanceof Double) return (Double) a - (Double) b;
-        if (isInt(b) && isInt(a = left(a))) return norm(l(a) - l(b));
+        if (isInt(b) && isInt(a = left(a))) {
+            long r = l(a) - l(b);
+            return a instanceof Long ? (Object) Long.valueOf(r) : norm(r);
+        }
         return d(a) - d(b);
     }
 
@@ -299,7 +315,8 @@ public final class Rt {
         if (y instanceof Boolean) y = b(i(y));
         double r = Math.pow(d(x), d(y));
         if (Double.isNaN(r) && !Double.isNaN(d(x))) return NAN_IND;
-        if (isInt(x) && isInt(y) && r == Math.rint(r) && Math.abs(r) < 9.2e18) return (long) r;
+        if (isInt(b) && (d(b) == 0 || (isInt(a) && d(a) == 0))) return r;
+        if (isInt(x) && isInt(y) && r == Math.rint(r) && Math.abs(r) < 4.6e18) return (long) r;
         return r;
     }
 
@@ -342,22 +359,43 @@ public final class Rt {
 
     /** Opérateur == : comparaison sensible à la casse. */
     public static boolean seq(Object a, Object b) {
-        if (a instanceof String || b instanceof String) return s(a).equals(s(b));
+        if (a instanceof String || b instanceof String || a instanceof Boolean || b instanceof Boolean) return s(a).equals(s(b));
         return eq(a, b);
     }
 
-    /** Comparaison de textes d'AutoIt, sans tenir compte de la casse. */
+    /**
+     * Ordre des textes d'AutoIt : celui de Windows (CompareString), sans tenir compte de la casse.
+     * Les signes passent avant les chiffres, puis les lettres ; les accents ne départagent que des
+     * mots égaux ; le trait d'union et l'apostrophe sont ignorés, sauf à égalité.
+     */
     static int cmpi(String a, String b) {
-        int n = Math.min(a.length(), b.length());
+        if (a.equalsIgnoreCase(b)) return 0;
+        String x = plain(a), y = plain(b);
+        int n = Math.min(x.length(), y.length());
         for (int k = 0; k < n; k++) {
-            char x = a.charAt(k), y = b.charAt(k);
-            if (x != y) {
-                x = Character.toLowerCase(x);
-                y = Character.toLowerCase(y);
-                if (x != y) return x < y ? -1 : 1;
-            }
+            int c = weight(x.charAt(k)) - weight(y.charAt(k));
+            if (c != 0) return c < 0 ? -1 : 1;
         }
-        return Integer.compare(a.length(), b.length());
+        if (x.length() != y.length()) return x.length() < y.length() ? -1 : 1;
+        int c = a.compareToIgnoreCase(b);
+        return Integer.signum(c);
+    }
+
+    private static int weight(char c) {
+        return Character.isLetter(c) ? 0x20000 + c : Character.isDigit(c) ? 0x10000 + c : c;
+    }
+
+    /** Minuscules sans accents, trait d'union ni apostrophe. */
+    private static String plain(String s) {
+        boolean ascii = true;
+        for (int i = 0; i < s.length() && ascii; i++) ascii = s.charAt(i) < 128;
+        if (!ascii) s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD);
+        StringBuilder o = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '-' && c != '\'' && (c < 0x300 || c > 0x36F)) o.append(Character.toLowerCase(c));
+        }
+        return o.toString();
     }
 
     public static boolean lt(Object a, Object b) {
@@ -365,8 +403,8 @@ public final class Rt {
         if (a instanceof String && b instanceof String) return cmpi((String) a, (String) b) < 0;
         if (a instanceof Kw || b instanceof Kw || a instanceof Arr || b instanceof Arr) return false;
         if (a instanceof Boolean || b instanceof Boolean) {
-            if (a instanceof Long) a = b(i(a));
-            if (b instanceof Long) b = b(i(b));
+            a = b(i(Bi.int_(a)));
+            b = b(i(Bi.int_(b)));
         }
         Number x = num(a), y = num(b);
         if (x instanceof Double || y instanceof Double) return x.doubleValue() < y.doubleValue();
