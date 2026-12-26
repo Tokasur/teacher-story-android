@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayDeque;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
@@ -48,6 +47,8 @@ final class Game {
     static volatile String message = "Préparation du jeu…";
     static volatile boolean crashed;
     static volatile Runnable redraw;
+    /** Bouton « Zoom » du jeu. */
+    static volatile Runnable enlarge;
     static final Meter meter = new Meter();
     private static Sound sound;
 
@@ -105,6 +106,11 @@ final class Game {
                 @Override public int[] cursor() { return Touch.cursor(); }
 
                 @Override public void resized(int w, int h) { Gdip.resizeWindow(w, h); }
+
+                @Override public void enlarge() {
+                    Runnable r = enlarge;
+                    if (r != null) r.run();
+                }
             };
             Gdip.onScreen = Game::shown;
             Snd.out = sound;
@@ -146,8 +152,14 @@ final class Game {
 
     // -------------------------------------------------------------------- image
 
+    /** Une image du jeu et ce qu'elle montre. */
+    static final class Frame {
+        Bitmap image;
+        Zones zones;
+    }
+
     /** Trois images : celle à l'écran, la prochaine, et celle que le jeu remplit. */
-    private static final Bitmap[] FRAMES = new Bitmap[3];
+    private static final Frame[] FRAMES = {new Frame(), new Frame(), new Frame()};
     private static int front = 0;
     private static int next = 1;
     private static int back = 2;
@@ -161,12 +173,14 @@ final class Game {
 
     /** Fin d'une image, sur le fil du jeu. */
     private static void shown(Bitmap b) {
-        Bitmap t = FRAMES[back];
+        Frame f = FRAMES[back];
+        Bitmap t = f.image;
         if (t == null || t.getWidth() != b.getWidth() || t.getHeight() != b.getHeight()) {
-            FRAMES[back] = t = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
+            f.image = t = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
             t.setHasAlpha(false);
         }
         new Canvas(t).drawBitmap(b, 0, 0, COPY);
+        f.zones = new Zones();
         synchronized (FRAMES) {
             int s = next;
             next = back;
@@ -199,8 +213,8 @@ final class Game {
         }
     }
 
-    /** Dernière image complète, pour l'écran ; null avant la première. */
-    static Bitmap frame() {
+    /** Dernière image complète, pour l'écran ; vide avant la première. */
+    static Frame frame() {
         synchronized (FRAMES) {
             if (fresh) {
                 int s = front;
@@ -215,37 +229,5 @@ final class Game {
     private static void refresh() {
         Runnable r = redraw;
         if (r != null) r.run();
-    }
-
-    // ------------------------------------------------------------------- toucher
-
-    /**
-     * Le doigt remplace la souris. Le jeu lit la souris une fois par image : chaque changement (arrivée, appui,
-     * relâchement) dure donc au moins une image, même pour un toucher très bref.
-     */
-    static final class Touch {
-        private Touch() { }
-
-        private static final ArrayDeque<int[]> EVENTS = new ArrayDeque<>();
-        private static int x;
-        private static int y;
-        private static int down;
-
-        /** Position dans l'image du jeu ; press : 1 appui, 0 relâchement, -1 déplacement. */
-        static synchronized void add(int px, int py, int press) {
-            if (press == 1) EVENTS.add(new int[] {px, py, -1});
-            if (press == -1 && !EVENTS.isEmpty() && EVENTS.peekLast()[2] == -1) EVENTS.pollLast();
-            EVENTS.add(new int[] {px, py, press});
-        }
-
-        static synchronized void step() {
-            int[] e = EVENTS.poll();
-            if (e == null) return;
-            x = e[0];
-            y = e[1];
-            if (e[2] >= 0) down = e[2];
-        }
-
-        static synchronized int[] cursor() { return new int[] {x, y, down, 0}; }
     }
 }

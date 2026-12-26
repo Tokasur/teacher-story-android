@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.window.OnBackInvokedDispatcher;
 
 /** Seul écran de l'application : le jeu en paysage, en plein écran. */
 public final class MainActivity extends Activity {
@@ -25,6 +26,9 @@ public final class MainActivity extends Activity {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         Game.start(getApplicationContext());
         setContentView(new GameView(this));
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+        }
     }
 
     /** Ancienne méthode, mais la même sur toutes les versions d'Android visées. */
@@ -64,6 +68,16 @@ public final class MainActivity extends Activity {
         super.onResume();
         Game.pause(false);
     }
+
+    /** Le bouton Retour ferme la fenêtre ou l'écran ouvert dans le jeu ; sans rien à fermer, il quitte l'application. */
+    private void back() {
+        if (Game.crashed) finish();
+        else Touch.back(() -> runOnUiThread(() -> moveTaskToBack(true)));
+    }
+
+    /** Avant Android 13. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { back(); }
 
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);

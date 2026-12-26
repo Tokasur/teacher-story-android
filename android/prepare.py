@@ -23,7 +23,8 @@ def main():
     os.makedirs(os.path.join(out, 'java'))
     os.makedirs(os.path.join(out, 'assets'))
     subprocess.run([sys.executable, os.path.join(ROOT, 'translator', 'au3java.py'), os.path.join(game, 'src', 'main.au3'),
-                    'gen.jeu', os.path.join(out, 'java'), '--runtime', os.path.join(ROOT, 'runtime', 'src', 'main', 'java'),
+                    'gen.jeu', os.path.join(out, 'java'), '--avec', os.path.join(HERE, 'jeu', 'EcranAndroid.au3'),
+                    '--runtime', os.path.join(ROOT, 'runtime', 'src', 'main', 'java'),
                     '--runtime', os.path.join(ROOT, 'android-gfx', 'src', 'main', 'java')], check=True)
     with zipfile.ZipFile(os.path.join(out, 'assets', 'jeu.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('src/', '')

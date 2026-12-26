@@ -37,6 +37,34 @@ ECHECS=0
 verifier 5-cours
 adb shell dumpsys meminfo $APP | head -60 > essai/memoire.txt
 
+# Son : les lecteurs ouverts par l'application et leur état.
+adb shell dumpsys audio | grep "u/pid:.*/$(adb shell pidof $APP | tr -d '\r')" > essai/son.txt
+grep -q "MediaPlayer.*state:started" essai/son.txt || panne "la musique ne joue pas"
+
+# Écran agrandi : passer le tutoriel, ouvrir le classement par son rond, le faire défiler, revenir par le bouton Retour.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    adb shell input tap $((W * 6 / 10)) $((H / 2))
+    sleep 1.5
+done
+verifier 5a-agrandi
+adb shell input tap $((H / 18)) $((H * 5 / 8))
+sleep 4
+verifier 5b-classement
+adb shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 3 / 10)) 400
+sleep 2
+verifier 5c-classement-defile
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+verifier 5d-retour
+adb shell pidof $APP > /dev/null || panne "le bouton Retour a quitté le jeu"
+# Doigt posé sur la zone de jeu, puis écran complet.
+adb shell input swipe $((W * 6 / 10)) $((H * 4 / 10)) $((W * 6 / 10)) $((H * 4 / 10)) 900
+sleep 1
+verifier 5e-doigt-pose
+adb shell input tap $((W * 17 / 100)) $((H * 94 / 100))
+sleep 2
+verifier 5f-complet
+
 # Quitter puis relancer : la partie doit être enregistrée et reprise.
 adb shell input keyevent KEYCODE_HOME
 sleep 6

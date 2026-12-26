@@ -29,4 +29,24 @@ public final class Ov {
         Rt.ext = 0;
         return loaded;
     }
+
+    /**
+     * Le zoom du jeu grossit la fenêtre par 2 ou 3, ce qu'un écran de téléphone ne loge pas. L'hôte agrandit lui-même la
+     * zone de jeu à la taille de l'écran : le jeu reste en taille 1.
+     */
+    public static Object windowzoom_setzoom(Object zoom) {
+        if (Ui.host == null) return Rt.call("WindowZoom_SetZoom", zoom);
+        Ui.host.enlarge();
+        Rt.err = 0;
+        Rt.ext = 0;
+        return Rt.b(0);
+    }
+
+    /** Une partie quittée avec le zoom du jeu reprend en taille 1, pour la même raison. */
+    public static Object windowzoom_init() {
+        if (Ui.host != null && !Rt.eq(Rt.call("Save_GetSetting", "window_zoom", Rt.b(1)), Rt.b(1))) {
+            Rt.call("Save_SetSetting", "window_zoom", Rt.b(1));
+        }
+        return Rt.call("WindowZoom_Init");
+    }
 }

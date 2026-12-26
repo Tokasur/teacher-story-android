@@ -2,66 +2,111 @@ package fr.tokasur.teacherstory;
 
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
+import android.graphics.Rect;
+import android.os.Build;
+import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowInsets;
 
-/** Montre l'image du jeu, centrée, et transmet le doigt. Les bandes libres portent les mesures de vitesse. */
+/** Montre le jeu et lui transmet le doigt. */
 final class GameView extends View {
-    private final Paint image = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF place = new RectF();
-    private final RectF send = new RectF();
-    private final float dp;
-    private float scale = 1;
-    private boolean sending;
+    private final Stage stage;
+    private final SharedPreferences settings;
+    private final ScaleGestureDetector pinch;
+    private final float slop;
+
+    private Stage.Part part;
+    private Stage.Button button;
+    private float downX;
+    private float downY;
+    private float lastX;
+    private float lastY;
+    private float scrollRest;
+    /** Le geste ne finira pas par un clic : le doigt a bougé, est resté posé, ou un second doigt est arrivé. */
+    private boolean spent;
+    private boolean moved;
+    private final Runnable hold = this::held;
 
     GameView(Context c) {
         super(c);
-        dp = getResources().getDisplayMetrics().density;
-        text.setColor(0xFFE0E0E0);
-        text.setTextSize(12 * dp);
+        stage = new Stage(getResources().getDisplayMetrics().density);
+        settings = c.getSharedPreferences("ecran", Context.MODE_PRIVATE);
+        stage.enlarged = settings.getBoolean("agrandi", true);
+        slop = 1.5f * ViewConfiguration.get(c).getScaledTouchSlop();
+        pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private float fx;
+            private float fy;
+
+            @Override public boolean onScaleBegin(ScaleGestureDetector d) {
+                fx = d.getFocusX();
+                fy = d.getFocusY();
+                return !stage.split;
+            }
+
+            @Override public boolean onScale(ScaleGestureDetector d) {
+                stage.pinch(d.getScaleFactor(), fx, fy, d.getFocusX(), d.getFocusY(), getWidth(), getHeight());
+                fx = d.getFocusX();
+                fy = d.getFocusY();
+                invalidate();
+                return true;
+            }
+        });
+        pinch.setQuickScaleEnabled(false);
         setBackgroundColor(0xFF000000);
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         Game.redraw = this::postInvalidateOnAnimation;
+        Game.enlarge = () -> post(() -> enlarge(true));
     }
 
     @Override protected void onDetachedFromWindow() {
         Game.redraw = null;
+        Game.enlarge = null;
         super.onDetachedFromWindow();
+    }
+
+    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        stage.camera.setEmpty();
+        DisplayCutout d = Build.VERSION.SDK_INT >= 28 ? insets.getDisplayCutout() : null;
+        if (d != null && Build.VERSION.SDK_INT >= 28) {
+            for (Rect r : d.getBoundingRects()) {
+                if (d.getSafeInsetLeft() > 0 && r.left < getWidth() / 2) stage.camera.set(0, r.top, d.getSafeInsetLeft(), r.bottom);
+                if (d.getSafeInsetRight() > 0 && r.right > getWidth() / 2) {
+                    stage.camera.set(getWidth() - d.getSafeInsetRight(), r.top, getWidth(), r.bottom);
+                }
+            }
+        }
+        invalidate();
+        return super.onApplyWindowInsets(insets);
+    }
+
+    private void enlarge(boolean on) {
+        stage.enlarged = on;
+        settings.edit().putBoolean("agrandi", on).apply();
+        stage.zoom = 1;
+        invalidate();
     }
 
     @Override protected void onDraw(Canvas c) {
         String m = Game.message;
-        Bitmap b = m == null ? Game.frame() : null;
-        if (b == null) {
-            lines(c, m == null ? "" : m, 24 * dp, 32 * dp);
-            return;
-        }
-        scale = Math.min(getWidth() / (float) b.getWidth(), getHeight() / (float) b.getHeight());
-        float w = b.getWidth() * scale, h = b.getHeight() * scale;
-        place.set((getWidth() - w) / 2, (getHeight() - h) / 2, (getWidth() + w) / 2, (getHeight() + h) / 2);
-        c.drawBitmap(b, null, place, image);
-        String now = Game.meter.now();
-        if (now.isEmpty()) return;
-        // Dans la bande de gauche s'il y en a une, sinon par-dessus le coin.
-        float x = 6 * dp, y = getHeight() - 60 * dp;
-        lines(c, now + "\nEnvoyer", x, y);
-        send.set(0, y - 20 * dp, Math.max(place.left, 64 * dp), getHeight());
+        Game.Frame f = m == null ? Game.frame() : null;
+        if (f == null || f.image == null) stage.message(c, m == null ? "" : m);
+        else stage.draw(c, f, getWidth(), getHeight());
     }
 
-    private void lines(Canvas c, String s, float x, float y) {
-        for (String l : s.split("\n")) {
-            c.drawText(l, x, y, text);
-            y += text.getFontSpacing();
-            if (y > getHeight()) return;
-        }
+    private void report() { share(Game.meter.report(getWidth(), getHeight()) + Journal.report(getContext())); }
+
+    private void act(Stage.Action a) {
+        if (a == Stage.Action.SEND) report();
+        else enlarge(a == Stage.Action.ENLARGE);
     }
 
     private void share(String s) {
@@ -69,6 +114,10 @@ final class GameView extends View {
         getContext().startActivity(Intent.createChooser(i, "Envoyer"));
     }
 
+    /**
+     * Toucher court : clic. Doigt posé : l'infobulle s'affiche comme sous la souris, puis clic droit (fiche d'un élève,
+     * abandon d'une action). Doigt qui glisse : la page défile, ou l'image grossie se déplace.
+     */
     @Override public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         float ex = e.getX(), ey = e.getY();
@@ -76,13 +125,77 @@ final class GameView extends View {
             if (a == MotionEvent.ACTION_UP) share(Game.message + "\n" + Journal.report(getContext()));
             return true;
         }
-        if (a == MotionEvent.ACTION_DOWN) sending = send.contains(ex, ey);
-        if (sending) {
-            if (a == MotionEvent.ACTION_UP && send.contains(ex, ey)) share(Game.meter.report(getWidth(), getHeight()) + Journal.report(getContext()));
-            return true;
+        pinch.onTouchEvent(e);
+        switch (a) {
+            case MotionEvent.ACTION_DOWN:
+                down(ex, ey);
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                spent = true;
+                removeCallbacks(hold);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (e.getPointerCount() == 1) move(ex, ey);
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                // Le doigt qui reste ne doit pas faire sauter l'image.
+                int stays = e.getActionIndex() == 0 ? 1 : 0;
+                lastX = e.getX(stays);
+                lastY = e.getY(stays);
+                break;
+            case MotionEvent.ACTION_UP:
+                removeCallbacks(hold);
+                if (button != null && button.place.contains(ex, ey)) act(button.action);
+                else if (part != null && !spent) Touch.click(part.x(downX), part.y(downY), false);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(hold);
+                break;
+            default:
+                break;
         }
-        int press = a == MotionEvent.ACTION_DOWN ? 1 : a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL ? 0 : -1;
-        Game.Touch.add(Math.round((ex - place.left) / scale), Math.round((ey - place.top) / scale), press);
         return true;
+    }
+
+    private void down(float ex, float ey) {
+        downX = lastX = ex;
+        downY = lastY = ey;
+        spent = moved = false;
+        scrollRest = 0;
+        button = stage.button(ex, ey);
+        part = button == null ? stage.part(ex, ey) : null;
+        if (part == null) return;
+        Touch.move(part.x(ex), part.y(ey));
+        postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+    }
+
+    private void move(float ex, float ey) {
+        if (part == null) return;
+        if (!moved && Math.hypot(ex - downX, ey - downY) < slop) return;
+        moved = spent = true;
+        removeCallbacks(hold);
+        float dx = ex - lastX, dy = ey - lastY;
+        lastX = ex;
+        lastY = ey;
+        if (stage.scrolls) {
+            scrollRest -= dy / stage.scale;
+            int n = (int) scrollRest;
+            scrollRest -= n;
+            Touch.scroll(n);
+            dy = 0;
+        }
+        if (!stage.split && stage.zoom > 1) {
+            stage.panX += dx;
+            stage.panY += dy;
+            invalidate();
+        } else if (!stage.scrolls) {
+            Touch.move(part.x(ex), part.y(ey));
+        }
+    }
+
+    private void held() {
+        spent = true;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Touch.click(part.x(downX), part.y(downY), true);
     }
 }

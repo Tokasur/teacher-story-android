@@ -18,6 +18,9 @@ public final class Ui {
 
         /** La zone cliente a changé de taille. */
         void resized(int w, int h);
+
+        /** Bouton « Zoom » du jeu : l'hôte agrandit lui-même la zone de jeu. */
+        void enlarge();
     }
 
     public static Host host;

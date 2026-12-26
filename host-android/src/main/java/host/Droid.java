@@ -1,6 +1,8 @@
 package host;
 
+import android.graphics.Bitmap;
 import java.io.File;
+import java.util.function.Consumer;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
@@ -35,6 +37,8 @@ public class Droid {
                 @Override public int[] cursor() { return new int[4]; }
 
                 @Override public void resized(int w, int h) { Gdip.resizeWindow(w, h); }
+
+                @Override public void enlarge() { }
             };
             Ui.realSleep = false;
             String son = System.getProperty("jeu.son");
@@ -43,6 +47,12 @@ public class Droid {
                 Snd.out = wav;
                 Gdip.onScreen = b -> wav.frame();
                 Boot.exit = code -> { };
+            }
+            String essai = System.getProperty("jeu.essai");
+            if (essai != null) {
+                @SuppressWarnings("unchecked")
+                Consumer<Bitmap> c = (Consumer<Bitmap>) Class.forName(essai).getDeclaredConstructor().newInstance();
+                Gdip.onScreen = c::accept;
             }
             Class.forName(System.getProperty("jeu.classe")).getMethod("main", String[].class).invoke(null, (Object) new String[0]);
             if (son != null) wav.save(new File(son));

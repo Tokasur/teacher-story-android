@@ -145,6 +145,7 @@ class Program:
         self.rt = runtime
         self.files = {}        # chemin réel -> FileUnit
         self.order = []
+        self.extra = []        # fichiers traduits avec le programme sans y être inclus
         self.funcs = {}
         self.globals = {}
         self.warnings = []
@@ -194,6 +195,8 @@ class Program:
                     self.declare_top(u, st)
         self.exec_order = order
         visit(self.main)
+        for u in self.extra:
+            visit(u)
         for u in self.order:        # « Global » à l'intérieur d'une fonction
             for f in u.funcs:
                 walk(f.body, lambda n, u=u: n and n[0] == 'decl' and n[2] == 'global' and
@@ -1163,12 +1166,13 @@ def write(path, text):
         f.write(text)
 
 
-def translate(main, package, out, dirs, guard=False):
+def translate(main, package, out, dirs, guard=False, extra=()):
     prog = Program(RuntimeIndex(dirs))
     prog.guard = guard
     prog.byref_elements = 0
     root = os.path.dirname(os.path.realpath(main))
     prog.main = prog.load(main, root)
+    prog.extra = [prog.load(x, os.path.dirname(os.path.realpath(x))) for x in extra]
     prog.analyse()
     folder = os.path.join(out, *package.split('.'))
     keep = {'Start.java'}
@@ -1177,7 +1181,8 @@ def translate(main, package, out, dirs, guard=False):
         keep.add(u.cls + '.java')
     write(os.path.join(folder, 'Start.java'),
           'package %s;\n\n/** Point d\'entrée du programme traduit. */\npublic final class Start {\n'
-          '    public static void main(String[] args) { rt.Boot.run(args, %s::init); }\n}\n' % (package, prog.main.cls))
+          '    public static void main(String[] args) { rt.Boot.run(args, () -> { %s }); }\n}\n' % (
+              package, ' '.join('%s.init();' % u.cls for u in prog.extra + [prog.main])))
     for f in os.listdir(folder):
         if f not in keep:
             os.remove(os.path.join(folder, f))
@@ -1225,13 +1230,15 @@ def main():
     ap.add_argument('--guard', action='store_true', help='isole chaque appel de premier niveau (tests)')
     ap.add_argument('--strict', action='store_true', help='échoue s\'il manque une fonction')
     ap.add_argument('--runtime', action='append')
+    ap.add_argument('--avec', action='append', default=[], metavar='FICHIER.AU3',
+                    help='fichier de fonctions traduit avec le programme, sans y être inclus')
     a = ap.parse_args()
     here = os.path.dirname(os.path.realpath(__file__))
     dirs = a.runtime or [os.path.join(here, '..', 'runtime', 'src', 'main', 'java')]
     if a.exprs:
         prog = translate_exprs(a.source, a.package, a.out, dirs)
     else:
-        prog = translate(a.source, a.package, a.out, dirs, a.guard)
+        prog = translate(a.source, a.package, a.out, dirs, a.guard, a.avec)
     for w in prog.warnings:
         print('attention :', w)
     for name, where in sorted(prog.missing.items(), key=lambda x: -len(x[1])):
