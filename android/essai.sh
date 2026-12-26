@@ -8,6 +8,8 @@ adb install -r "$APK"
 adb logcat -c
 # Sans l'aide « plein écran » d'Android, qui recevrait le premier toucher à la place du jeu.
 adb shell settings put secure immersive_mode_confirmations confirmed
+# Sans les fenêtres « ne répond pas » : celle de l'accueil d'Android, lent dans l'émulateur, recevait aussi ce toucher.
+adb shell settings put global hide_error_dialogs 1
 adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
 sleep 30
 adb exec-out screencap -p > essai/1-demarrage.png
