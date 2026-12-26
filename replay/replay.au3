@@ -11,6 +11,9 @@ Global $g_iReplayMouseY = 5
 Global $g_iReplayMouseDown = 0
 Global $g_iReplayClickEnd = 0
 Global $g_sReplayOut = ""
+Global Const $REPLAY_MAX_DRAWS = 200000
+Global $g_iReplayDraws = 0
+Global $g_sReplayDraws = ""
 
 Func Replay_Start()
     $g_sReplayOut = Game_ProjectPath("replay_out")
@@ -26,6 +29,25 @@ EndFunc
 
 Func Replay_TimerDiff($fStart)
     Return $g_fReplayClock - $fStart
+EndFunc
+
+; Tirage au sort inchange, note pour comparer les deux versions.
+Func Replay_Random($sSite, $fA = 0, $fB = 0, $iFlag = 0)
+    Local $v
+    Switch @NumParams
+        Case 1
+            $v = Random()
+        Case 2
+            $v = Random($fA)
+        Case 3
+            $v = Random($fA, $fB)
+        Case Else
+            $v = Random($fA, $fB, $iFlag)
+    EndSwitch
+    Local $iError = @error
+    $g_iReplayDraws += 1
+    If $g_iReplayDraws <= $REPLAY_MAX_DRAWS Then $g_sReplayDraws &= $g_iReplayFrame & " " & $sSite & " " & $v & @LF
+    Return SetError($iError, 0, $v)
 EndFunc
 
 Func Replay_Cursor()
@@ -79,6 +101,8 @@ Func Replay_AfterFrame()
     Replay_DumpArray($sName, "mission", $g_tMission)
     Replay_DumpArray($sName, "students", $g_aStudents)
     Replay_DumpArray($sName, "tables", $g_aTables)
+    FileWrite($g_sReplayOut & "\tirages.txt", $g_sReplayDraws)
+    $g_sReplayDraws = ""
     Replay_Log("image " & $sName)
 EndFunc
 

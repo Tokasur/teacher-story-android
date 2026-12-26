@@ -1,7 +1,7 @@
 package rt;
 
-/** Adresse dans la mémoire simulée (voir Mem) ou identifiant d'objet. */
-public final class Ptr extends Number {
+/** Adresse dans la mémoire simulée (voir Mem) ou objet du système (voir Hnd). */
+public class Ptr extends Number {
     public final long a;
 
     public Ptr(long a) { this.a = a; }

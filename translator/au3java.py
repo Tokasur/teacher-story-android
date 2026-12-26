@@ -17,7 +17,7 @@ import au3parse
 
 # Classes du runtime où chercher les fonctions intégrées, par priorité. Une fonction de la classe Ov
 # remplace celle du jeu (son, manette, fenêtre...).
-BUILTIN_CLASSES = ('Bi', 'Fs', 'Sql', 'Mem', 'Gdip', 'Ui')
+BUILTIN_CLASSES = ('Bi', 'Fs', 'Sql', 'Mem', 'Gdip', 'Txt', 'Ui')
 OVERRIDES = 'Ov'
 JAVA_RESERVED = {'int', 'float', 'double', 'long', 'char', 'byte', 'short', 'boolean'}
 MACRO_CLASS = 'Mac'
@@ -87,8 +87,10 @@ class RuntimeIndex:
         text = self.read(dirs, MACRO_CLASS)
         for t, name, _ in self.SIG.findall(text):
             self.macros[name.rstrip('_')] = E('%s.%s()' % (MACRO_CLASS, name), FROM_JAVA[t])
-        for t, name in self.CONST.findall(self.read(dirs, 'Std')):
-            self.std[name] = E('Std.' + name, FROM_JAVA[t])
+        for cls in ('Std',) + BUILTIN_CLASSES:
+            for t, name in self.CONST.findall(self.read(dirs, cls)):
+                if name == name.lower():
+                    self.std.setdefault(name, E('%s.%s' % (cls, name), FROM_JAVA[t]))
 
     @staticmethod
     def read(dirs, cls):

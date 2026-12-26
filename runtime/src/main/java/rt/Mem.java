@@ -14,9 +14,11 @@ import java.util.HashMap;
 public final class Mem {
     private Mem() { }
 
-    static final class Block {
+    static class Block {
         final int id;
         final ByteBuffer b;
+        /** Image dont ce bloc est la mémoire, sinon null (les octets sont alors dans l'image, pas ici). */
+        Object owner;
 
         Block(int id, ByteBuffer b) {
             this.id = id;
@@ -358,11 +360,13 @@ public final class Mem {
             return Rt.b(1);
         });
         DLL.put("rtlmovememory", a -> {
-            move(a[0] instanceof Struct ? Rt.l(dllstructgetptr(a[0])) : Rt.l(a[0]),
-                    a[1] instanceof Struct ? Rt.l(dllstructgetptr(a[1])) : Rt.l(a[1]), (int) Rt.l(a[2]));
+            move(address(a[0]), address(a[1]), (int) Rt.l(a[2]));
             return Rt.b(0);
         });
     }
+
+    /** Adresse d'un argument « ptr » ou « struct* ». */
+    static long address(Object o) { return Rt.l(o instanceof Struct ? dllstructgetptr(o) : o); }
 
     static void move(long dst, long src, int n) {
         byte[] t = new byte[n];
@@ -385,9 +389,11 @@ public final class Mem {
 
     private static Object invoke(Native f, Object[] p) {
         Object[] a = new Object[p.length / 2], r = new Object[p.length / 2 + 1];
-        for (int i = 0; i < a.length; i++) r[i + 1] = a[i] = p[2 * i + 1];
+        for (int i = 0; i < a.length; i++) a[i] = p[2 * i + 1];
         Rt.err = 0;
         r[0] = f.call(a);
+        // Paramètres de sortie (« ptr* », « handle* ») : la fonction les a écrits dans a.
+        for (int i = 0; i < a.length; i++) r[i + 1] = a[i];
         return new Arr(r);
     }
 

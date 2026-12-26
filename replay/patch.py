@@ -6,6 +6,7 @@ Usage : patch.py <upstream> <destination>
 La copie est la meme pour le vrai AutoIt (Windows) et pour le Java traduit :
 - l'horloge des minuteurs avance d'un pas fixe par image (Replay_Clock) ;
 - la date, l'heure et la langue sont fixes, le tirage aleatoire part d'une graine fixe ;
+- chaque tirage est note, pour trouver ou deux parties divergent ;
 - la souris suit le scenario (scenario.au3) ;
 - des images et l'etat du jeu sont enregistres aux moments choisis.
 Rien d'autre n'est change : un ecart entre les deux versions vient du portage.
@@ -51,6 +52,12 @@ def patch_code(s):
     return s
 
 
+def trace_draws(s, site):
+    """Chaque tirage au sort passe par Replay_Random, qui le note dans tirages.txt avec sa ligne d'origine."""
+    s = re.sub(r'(?<![\w$.])Random\s*\(\s*\)', 'Replay_Random("%s")' % site, s, flags=re.I)
+    return re.sub(r'(?<![\w$.])Random\s*\(', 'Replay_Random("%s", ' % site, s, flags=re.I)
+
+
 def replace_once(text, old, new):
     if text.count(old) != 1:
         raise SystemExit('motif attendu une fois, trouve %d fois : %s' % (text.count(old), old))
@@ -76,7 +83,8 @@ def main():
             bom = raw.startswith(b'\xef\xbb\xbf')
             text = raw.decode('utf-8-sig')
             nl = '\r\n' if '\r\n' in text else '\n'
-            text = nl.join(''.join(patch_code(t) if code else t for code, t in split_code(l)) for l in text.split(nl))
+            text = nl.join(''.join(trace_draws(patch_code(t), '%s:%d' % (f, n)) if code else t for code, t in split_code(l))
+                           for n, l in enumerate(text.split(nl), 1))
             if f == 'main.au3':
                 m = '$g_tScene = Scene_CreateState()' + nl
                 text = replace_once(text, nl + m, nl + 'Replay_Start()' + nl + m)

@@ -15,6 +15,7 @@ FileDelete($g_sOut & "\mesures.txt")
 _GDIPlus_Startup()
 Main()
 _GDIPlus_Shutdown()
+If FileExists(@WindowsDir & "\Fonts\arial.ttf") Then FontMetrics()
 
 Func Begin($iW, $iH, $iColor = 0xFFFFFFFF)
     $g_hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32ARGB)
@@ -304,4 +305,29 @@ Func Gdi()
     $g_hBmp = _GDIPlus_BitmapCreateFromHBITMAP($hDib2)
     _GDIPlus_ImageSaveToFile($g_hBmp, $g_sOut & "\gdi.png")
     _WinAPI_SelectObject($hDC, $hOld)
+EndFunc
+
+; Hauteurs et chasses entieres d'Arial (police remplacee sur Android), par taille en pixels.
+Func FontMetrics()
+    Local $sOut = "", $hDC = _WinAPI_CreateCompatibleDC(0)
+    For $iBold = 0 To 1
+        For $iPx = 6 To 48
+            Local $aF = DllCall("gdi32.dll", "handle", "CreateFontW", "int", -$iPx, "int", 0, "int", 0, "int", 0, "int", ($iBold ? 700 : 400), _
+                    "dword", 0, "dword", 0, "dword", 0, "dword", 1, "dword", 0, "dword", 0, "dword", 3, "dword", 0, "wstr", "Arial")
+            Local $hOld = _WinAPI_SelectObject($hDC, $aF[0])
+            Local $tM = DllStructCreate("long[11];wchar[4];byte[8]")
+            DllCall("gdi32.dll", "bool", "GetTextMetricsW", "handle", $hDC, "struct*", $tM)
+            Local $tW = DllStructCreate("int[224]")
+            DllCall("gdi32.dll", "bool", "GetCharWidth32W", "handle", $hDC, "uint", 32, "uint", 255, "struct*", $tW)
+            $sOut &= $iBold & " " & $iPx & " " & DllStructGetData($tM, 1, 1) & " " & DllStructGetData($tM, 1, 2) & " " & DllStructGetData($tM, 1, 3)
+            For $i = 1 To 224
+                $sOut &= " " & DllStructGetData($tW, 1, $i)
+            Next
+            $sOut &= @CRLF
+            _WinAPI_SelectObject($hDC, $hOld)
+            _WinAPI_DeleteObject($aF[0])
+        Next
+    Next
+    _WinAPI_DeleteDC($hDC)
+    FileWrite($g_sOut & "\arial.txt", $sOut)
 EndFunc
