@@ -1,14 +1,14 @@
-package host;
+package rt;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import rt.Sql;
 
-/** SQLite sur ordinateur (sqlite-jdbc), pour les tests. */
+/** SQLite par sqlite-jdbc : la même version sur ordinateur (tests) et dans l'application. */
 public final class JdbcSqlite implements Sql.Engine {
     @Override public Sql.Db open(String path) throws Exception {
+        Class.forName("org.sqlite.JDBC");
         final Connection c = DriverManager.getConnection("jdbc:sqlite:" + path);
         return new Sql.Db() {
             @Override public void exec(String sql) throws Exception {

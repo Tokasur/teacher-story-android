@@ -1,5 +1,6 @@
 package host;
 
+import rt.JdbcSqlite;
 import rt.Mac;
 import rt.Sql;
 

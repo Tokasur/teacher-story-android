@@ -1,0 +1,87 @@
+plugins {
+    id 'com.android.application' version '9.5.0'
+}
+
+def depot = rootDir.parentFile
+def genere = new File(rootDir, 'genere')          // rempli par prepare.py
+
+configurations {
+    natives
+}
+
+dependencies {
+    implementation 'org.xerial:sqlite-jdbc:3.55.0.0:without-natives'
+    natives 'org.xerial:sqlite-jdbc:3.55.0.0:natives-android'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+}
+
+android {
+    namespace = 'fr.tokasur.teacherstory'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'fr.tokasur.teacherstory.essai'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+        versionName = "essai ${versionCode}"
+    }
+
+    signingConfigs {
+        // Clé d'essai publique : elle permet seulement de mettre à jour l'application d'essai sans la désinstaller.
+        essai {
+            storeFile = new File(rootDir, 'essai.keystore')
+            storePassword = 'android'
+            keyAlias = 'essai'
+            keyPassword = 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.essai
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled = true
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java', new File(depot, 'runtime/src/main/java'), new File(depot, 'android-gfx/src/main/java'), new File(genere, 'java')]
+            resources.srcDirs = [new File(depot, 'android-gfx/src/main/resources')]
+            assets.srcDirs = [new File(genere, 'assets')]
+            jniLibs.srcDirs = [new File(genere, 'jniLibs')]
+        }
+    }
+
+    androidResources {
+        noCompress += 'zip'
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+        checkOnly += ['NewApi']
+        textReport = true
+    }
+}
+
+def bibliotheques = tasks.register('bibliotheques', Copy) {
+    from({ zipTree(configurations.natives.singleFile) })
+    include 'org/sqlite/native/Linux-Android/**/*.so'
+    eachFile {
+        def dossier = [aarch64: 'arm64-v8a', arm: 'armeabi-v7a', x86: 'x86', x86_64: 'x86_64'][it.relativePath.segments[-2]]
+        it.relativePath = new RelativePath(true, dossier, it.name)
+    }
+    includeEmptyDirs = false
+    into new File(genere, 'jniLibs')
+}
+
+tasks.named('preBuild') {
+    dependsOn bibliotheques
+}

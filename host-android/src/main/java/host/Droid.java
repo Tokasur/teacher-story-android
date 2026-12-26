@@ -8,6 +8,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.nativeruntime.DefaultNativeRuntimeLoader;
 import rt.Fs;
 import rt.Gdip;
+import rt.JdbcSqlite;
 import rt.Mac;
 import rt.Sql;
 import rt.Txt;

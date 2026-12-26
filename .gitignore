@@ -6,3 +6,4 @@ __pycache__/
 *.class
 out_*.txt
 out_gfx
+android/genere/

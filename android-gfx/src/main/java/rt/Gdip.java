@@ -1242,6 +1242,13 @@ public final class Gdip {
     /** Surface de la fenêtre : ce que le joueur voit (taille de la zone cliente). */
     static final Dc WINDOW = new Dc();
 
+    /** Prévenu à chaque image envoyée à la fenêtre, sur le fil du jeu. */
+    public interface Screen {
+        void shown(Bitmap b);
+    }
+
+    public static Screen onScreen;
+
     /** Image affichée, ou null avant le premier dessin. */
     public static Bitmap screen() { return WINDOW.sel == null ? null : WINDOW.sel.b; }
 
@@ -1327,6 +1334,7 @@ public final class Gdip {
         RectF dr = new RectF(x, y, x + w, y + h);
         if (rop == SRCCOPY_ROP) {
             c.drawBitmap(s.b, sr, dr, p);
+            if (dst == WINDOW && onScreen != null) onScreen.shown(d.b);
             return done();
         }
         if (rop != SRCPAINT) throw new UnsupportedOperationException("Opération raster " + Integer.toHexString(rop));
