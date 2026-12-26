@@ -96,6 +96,9 @@ public final class Gdip {
         boolean aa;
     }
 
+    private static final float TIE = -1 / 64f;
+    private static final float[] V = new float[9];
+
     static final class Gfx extends Hnd {
         final Img img;
         final Canvas c;
@@ -123,11 +126,21 @@ public final class Gdip {
         /** Surface pour les images et les textes. */
         Canvas canvas() { return canvas(0); }
 
+        /** Surface pour les images sans interpolation : mêmes bords que {@link #shapes()} sans lissage. */
+        Canvas sprites() { return canvas(TIE); }
+
+        /** Vrai si la transformation courante n'est qu'un déplacement d'un nombre entier de pixels. */
+        boolean whole() {
+            m.getValues(V);
+            return V[Matrix.MSCALE_X] == 1 && V[Matrix.MSCALE_Y] == 1 && V[Matrix.MSKEW_X] == 0 && V[Matrix.MSKEW_Y] == 0
+                    && V[Matrix.MTRANS_X] == Math.rint(V[Matrix.MTRANS_X]) && V[Matrix.MTRANS_Y] == Math.rint(V[Matrix.MTRANS_Y]);
+        }
+
         /**
          * Surface pour les formes. Sans lissage, un bord qui passe pile par le centre d'un pixel compte à gauche et
          * en haut dans GDI+, à droite et en bas dans Android : on décale d'un soixante-quatrième de pixel.
          */
-        Canvas shapes() { return canvas(aa(this) ? 0 : -1 / 64f); }
+        Canvas shapes() { return canvas(aa(this) ? 0 : TIE); }
 
         /** Met la transformation et la découpe courantes sur la surface. */
         private Canvas canvas(float shift) {
@@ -778,6 +791,7 @@ public final class Gdip {
         Paint p = IMG;
         p.setXfermode(g.comp == 1 ? SRC : null);
         p.setFilterBitmap(filter);
+        p.setAntiAlias(false);
         if (a == null || a.filter == null && a.alpha < 0) {
             p.setColorFilter(null);
             p.setAlpha(255);
@@ -819,41 +833,47 @@ public final class Gdip {
         Gfx g = gfx(o);
         if (g == null || i == null || i.b == null) return fail(2);
         if (sw == 0 || sh == 0 || w == 0 || h == 0) return done();
-        Canvas c = g.canvas();
-        boolean filter = g.interp != 5;
+        boolean filter = g.interp != 5, half = g.half();
+        Canvas c = g.sprites();
         Paint p = paint(g, a, filter);
-        boolean flip = w < 0 || h < 0 || sw < 0 || sh < 0;
-        boolean whole = !flip && sx == Math.rint(sx) && sy == Math.rint(sy) && sw == Math.rint(sw) && sh == Math.rint(sh)
-                && sx >= 0 && sy >= 0 && sx + sw <= i.w && sy + sh <= i.h;
-        if (whole && g.half()) {
+        double kx = w / sw, ky = h / sh;
+        // Le cas courant : pixels entiers, agrandis d'un facteur entier. Android le dessine le plus vite.
+        if (!filter && kx > 0 && ky > 0 && sx == Math.rint(sx) && sy == Math.rint(sy) && sw == Math.rint(sw) && sh == Math.rint(sh)
+                && sx >= 0 && sy >= 0 && sx + sw <= i.w && sy + sh <= i.h && x == Math.rint(x) && y == Math.rint(y)
+                && (half ? kx == Math.rint(kx) && ky == Math.rint(ky) : kx == 1 && ky == 1 && g.whole())) {
+            // Sans changement de taille, les deux repères de GDI+ donnent la même image : on annule le demi-pixel.
+            double back = half ? 0 : 0.5;
             SRCR.set((int) sx, (int) sy, (int) (sx + sw), (int) (sy + sh));
-            DST.set((float) x, (float) y, (float) (x + w), (float) (y + h));
+            DST.set((float) (x - back), (float) (y - back), (float) (x - back + w), (float) (y - back + h));
             c.drawBitmap(i.b, SRCR, DST, p);
             return done();
         }
-        // Cas général : rectangle source quelconque (GDI+ laisse vide ce qui sort de l'image).
+        // Cas général. GDI+ n'adoucit pas les bords : un pixel est dessiné si son point est dans le rectangle, et l'image
+        // est transparente autour d'elle-même. Sans demi-pixel, le point d'un pixel source est son centre.
+        double off = half ? 0 : 0.5, over = filter && DECAL != null ? 1 : 0;
+        double l = Math.max(sx, -off - over), t = Math.max(sy, -off - over);
+        double r = Math.min(sx + sw, i.w - off + over), b = Math.min(sy + sh, i.h - off + over);
+        if (l >= r || t >= b) return done();
         int n = c.save();
-        double kx = w / sw, ky = h / sh;
-        double off = g.half() ? 0 : 0.5;
-        double l = Math.max(sx, 0), t = Math.max(sy, 0), r = Math.min(sx + sw, i.w), b = Math.min(sy + sh, i.h);
-        if (l < r && t < b) {
-            c.translate((float) x, (float) y);
-            c.scale((float) kx, (float) ky);
-            c.translate((float) -sx, (float) -sy);
-            DST.set((float) l, (float) t, (float) r, (float) b);
-            BitmapShader s = new BitmapShader(i.b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            if (off != 0) {
-                Matrix m = new Matrix();
-                m.setTranslate((float) -off, (float) -off);
-                s.setLocalMatrix(m);
-            }
-            p.setShader(s);
-            c.drawRect(DST, p);
-            p.setShader(null);
-        }
+        c.translate((float) x, (float) y);
+        c.scale((float) kx, (float) ky);
+        c.translate((float) -sx, (float) -sy);
+        DST.set((float) l, (float) t, (float) r, (float) b);
+        BitmapShader s = new BitmapShader(i.b, over > 0 ? DECAL : Shader.TileMode.CLAMP, over > 0 ? DECAL : Shader.TileMode.CLAMP);
+        // Annule le décalage des bords ; entre deux pixels source, GDI+ prend le premier avec demi-pixel, le second sans.
+        double tie = filter ? -TIE : half ? -2 * TIE : 0;
+        Matrix m = new Matrix();
+        m.setTranslate((float) (tie / Math.abs(kx) - off), (float) (tie / Math.abs(ky) - off));
+        s.setLocalMatrix(m);
+        p.setShader(s);
+        c.drawRect(DST, p);
+        p.setShader(null);
         c.restoreToCount(n);
         return done();
     }
+
+    /** Transparent autour de l'image ; null avant Android 12. */
+    private static final Shader.TileMode DECAL = android.os.Build.VERSION.SDK_INT >= 31 ? Shader.TileMode.DECAL : null;
 
     // -------------------------------------------------- attributs de couleur
 
@@ -1194,7 +1214,13 @@ public final class Gdip {
         return done();
     }
 
-    /** Flou gaussien séparable sur les couleurs prémultipliées, bords transparents. */
+    private static final int TWO_WAY_BLUR = 20;
+
+    /**
+     * Flou de GDI+, mesuré sur Windows : gaussien séparable d'écart-type rayon / 2, bords prolongés, chaque canal flouté tel
+     * quel (la couleur d'un pixel à demi transparent n'est pas pondérée par son opacité). Sous 20 pixels de rayon, Windows
+     * ne floute que dans le sens de la largeur (constaté sur Windows Server 2022 et 2025).
+     */
     private static void gauss(Bitmap b, float radius) {
         int w = b.getWidth(), h = b.getHeight(), r = (int) Math.ceil(radius);
         if (r < 1) return;
@@ -1205,36 +1231,37 @@ public final class Gdip {
         for (int i = 0; i < k.length; i++) k[i] /= sum;
         int[] px = new int[w * h];
         b.getPixels(px, 0, w, 0, 0, w, h);
-        float[][] v = new float[4][w * h];
-        for (int i = 0; i < px.length; i++) {
-            int c = premul(px[i]);
-            for (int j = 0; j < 4; j++) v[j][i] = c >> 8 * j & 255;
-        }
+        int[] out = new int[w * h];
+        float[] line = new float[Math.max(w, h) + 2 * r];
         float[] t = new float[w * h];
-        for (int j = 0; j < 4; j++) {
-            float[] s = v[j];
-            java.util.Arrays.fill(t, 0);
+        for (int j = 0; j < 32; j += 8) {
             for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    float f = 0;
-                    for (int i = Math.max(-r, -x); i <= Math.min(r, w - 1 - x); i++) f += s[y * w + x + i] * k[i + r];
-                    t[y * w + x] = f;
-                }
+                for (int x = 0; x < w; x++) line[x + r] = px[y * w + x] >>> j & 255;
+                ends(line, w, r);
+                for (int x = 0; x < w; x++) t[y * w + x] = at(line, x, k);
             }
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    float f = 0;
-                    for (int i = Math.max(-r, -y); i <= Math.min(r, h - 1 - y); i++) f += t[(y + i) * w + x] * k[i + r];
-                    s[y * w + x] = f;
-                }
+            if (radius < TWO_WAY_BLUR) {
+                for (int i = 0; i < t.length; i++) out[i] |= Math.min(255, Math.round(t[i])) << j;
+                continue;
+            }
+            for (int x = 0; x < w; x++) {
+                for (int y = 0; y < h; y++) line[y + r] = t[y * w + x];
+                ends(line, h, r);
+                for (int y = 0; y < h; y++) out[y * w + x] |= Math.min(255, Math.round(at(line, y, k))) << j;
             }
         }
-        for (int i = 0; i < px.length; i++) {
-            int c = 0;
-            for (int j = 0; j < 4; j++) c |= Math.min(255, Math.round(v[j][i])) << 8 * j;
-            px[i] = unpremul(c);
-        }
-        b.setPixels(px, 0, w, 0, 0, w, h);
+        b.setPixels(out, 0, w, 0, 0, w, h);
+    }
+
+    private static void ends(float[] line, int n, int r) {
+        java.util.Arrays.fill(line, 0, r, line[r]);
+        java.util.Arrays.fill(line, r + n, 2 * r + n, line[r + n - 1]);
+    }
+
+    private static float at(float[] line, int i, float[] k) {
+        float f = 0;
+        for (int j = 0; j < k.length; j++) f += line[i + j] * k[j];
+        return f;
     }
 
     // -------------------------------------------------------------------- GDI
