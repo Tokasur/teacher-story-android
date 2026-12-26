@@ -12,7 +12,8 @@ main ni versionné. Une correction se fait dans le traducteur ou dans le runtime
 - `android-gfx/` : le dessin de Windows (GDI+) refait avec les outils graphiques d'Android
 - `android/` : l'application ; `prepare.py` traduit le jeu et prépare ses fichiers avant l'assemblage ;
   `jeu/EcranAndroid.au3` est traduit avec le jeu et indique à l'application où sont ses boutons
-- `host/` et `host-android/` : lancement sur PC, sans dessin ou avec le vrai moteur graphique d'Android
+- `host/` et `host-android/` : lancement sur PC, sans dessin ou avec le vrai moteur graphique d'Android ;
+  `host.Singe` y joue au hasard, longtemps, pour trouver les erreurs et la mémoire qui monte
 - `replay/` : même partie jouée sur Windows et en Java, puis comparée image par image
 - `semantics/` : sondes comparées avec le vrai AutoIt
 - `ECARTS.md` : différences voulues avec le jeu d'origine

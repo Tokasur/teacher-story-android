@@ -1,0 +1,61 @@
+name: Partie au hasard sur Windows
+
+# Le vrai jeu joue au hasard sur Windows ; replay/compare_hasard.py le compare
+# a la meme partie jouee par le portage. Lance quand la liste des parties change.
+on:
+  workflow_dispatch:
+  push:
+    paths: [ 'replay/parties.json', '.github/workflows/hasard-windows.yml' ]
+
+permissions:
+  contents: write
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs:
+      parties: ${{ steps.lire.outputs.parties }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: lire
+        run: echo "parties=$(tr -d '\n' < replay/parties.json)" >> "$GITHUB_OUTPUT"
+
+  jouer:
+    needs: liste
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: ${{ fromJson(needs.liste.outputs.parties) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Installer AutoIt
+        shell: pwsh
+        run: choco install autoit -y --no-progress
+      - name: Jouer
+        shell: pwsh
+        run: |
+          python replay/patch.py upstream game --hasard ${{ matrix.partie.graine }} ${{ matrix.partie.images }}
+          $a = (Get-ChildItem "C:\Program Files (x86)\AutoIt3" -Filter AutoIt3_x64.exe | Select-Object -First 1).FullName
+          $p = Start-Process $a -ArgumentList "/ErrorStdOut", "main.au3" -WorkingDirectory game\src -PassThru -RedirectStandardOutput jeu.log
+          if (-not $p.WaitForExit(660000)) { Write-Host "jeu : trop long"; $p.Kill() }
+          New-Item -ItemType Directory -Force game\replay_out | Out-Null
+          Get-Content jeu.log
+          Copy-Item jeu.log game\replay_out\sortie.txt
+          Copy-Item game\logs game\replay_out\logs -Recurse -ErrorAction SilentlyContinue
+          Copy-Item game\savegame.db game\replay_out\ -ErrorAction SilentlyContinue
+      - name: Publier
+        if: always()
+        shell: bash
+        run: |
+          cd game/replay_out
+          git init -q -b hasard-windows-${{ matrix.partie.graine }}
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git config core.autocrlf false
+          git add -A
+          git commit -q -m "Partie au hasard ${{ matrix.partie.graine }} pour ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" hasard-windows-${{ matrix.partie.graine }}
