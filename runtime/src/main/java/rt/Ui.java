@@ -216,8 +216,6 @@ public final class Ui {
         Mem.DLL.put("joygetposex", a -> Rt.b(165));
         Mem.DLL.put("timebeginperiod", a -> Rt.b(0));
         Mem.DLL.put("timeendperiod", a -> Rt.b(0));
-        // Pas encore de son.
-        Mem.DLL.put("directsoundcreate8", a -> Rt.b(-1));
-        Mem.DLL.put("mcisendstringw", a -> Rt.b(266));
+        Snd.install();
     }
 }

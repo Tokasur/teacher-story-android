@@ -6,10 +6,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.nativeruntime.DefaultNativeRuntimeLoader;
+import rt.Boot;
 import rt.Fs;
 import rt.Gdip;
 import rt.JdbcSqlite;
 import rt.Mac;
+import rt.Snd;
 import rt.Sql;
 import rt.Txt;
 import rt.Ui;
@@ -35,7 +37,15 @@ public class Droid {
                 @Override public void resized(int w, int h) { Gdip.resizeWindow(w, h); }
             };
             Ui.realSleep = false;
+            String son = System.getProperty("jeu.son");
+            Wav wav = new Wav();
+            if (son != null) {
+                Snd.out = wav;
+                Gdip.onScreen = b -> wav.frame();
+                Boot.exit = code -> { };
+            }
             Class.forName(System.getProperty("jeu.classe")).getMethod("main", String[].class).invoke(null, (Object) new String[0]);
+            if (son != null) wav.save(new File(son));
         } catch (Throwable e) {
             Throwable t = e.getCause() != null ? e.getCause() : e;
             t.printStackTrace();

@@ -2,6 +2,7 @@ package fr.tokasur.teacherstory;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -20,6 +21,8 @@ public final class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             w.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+        Journal.open(getApplicationContext());
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         Game.start(getApplicationContext());
         setContentView(new GameView(this));
     }
@@ -40,6 +43,7 @@ public final class MainActivity extends Activity {
         stopped = false;
         // Revenu avant la fin du processus précédent : le jeu repart de la partie enregistrée.
         if (Game.closed()) {
+            Journal.note("Retour pendant la fermeture : redémarrage");
             startActivity(Intent.makeRestartActivityTask(getComponentName()));
             Runtime.getRuntime().exit(0);
         }
@@ -47,6 +51,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         stopped = true;
+        Journal.note("Application quittée");
         Game.close();
         super.onStop();
         // Android note d'abord l'arrêt de l'écran, puis le processus se termine : le prochain lancement est neuf.
@@ -58,6 +63,11 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Game.pause(false);
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        Journal.note("Android demande de la mémoire, niveau " + level);
     }
 
     @Override protected void onPause() {

@@ -11,8 +11,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
@@ -27,6 +25,7 @@ import rt.Gdip;
 import rt.JdbcSqlite;
 import rt.Mac;
 import rt.Rt;
+import rt.Snd;
 import rt.Sql;
 import rt.Txt;
 import rt.Ui;
@@ -50,10 +49,12 @@ final class Game {
     static volatile boolean crashed;
     static volatile Runnable redraw;
     static final Meter meter = new Meter();
+    private static Sound sound;
 
     static synchronized void start(Context c) {
         if (started) return;
         started = true;
+        sound = new Sound(c);
         new Thread(null, () -> run(c), "jeu", 64 << 20).start();
     }
 
@@ -62,6 +63,7 @@ final class Game {
             paused = on;
             LOCK.notifyAll();
         }
+        sound.visible(!on);
     }
 
     /**
@@ -75,7 +77,7 @@ final class Game {
             LOCK.notifyAll();
         }
         try {
-            if (!crashed && !CLOSED.await(5, TimeUnit.SECONDS)) Log.w(TAG, "Fermeture trop longue");
+            if (!crashed && !CLOSED.await(5, TimeUnit.SECONDS)) Journal.note("Fermeture trop longue");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -105,13 +107,14 @@ final class Game {
                 @Override public void resized(int w, int h) { Gdip.resizeWindow(w, h); }
             };
             Gdip.onScreen = Game::shown;
-            Boot.exit = code -> Log.i(TAG, "Jeu fermé, partie enregistrée");
+            Snd.out = sound;
+            Boot.exit = code -> Journal.note("Jeu fermé, partie enregistrée");
             gen.jeu.Start.main(new String[0]);
             CLOSED.countDown();
         } catch (Throwable e) {
             Log.e(TAG, "Le jeu s'est arrêté", e);
-            StringWriter s = new StringWriter();
-            e.printStackTrace(new PrintWriter(s));
+            String s = Journal.stack(e);
+            Journal.note("Erreur du jeu : " + s);
             crashed = true;
             CLOSED.countDown();
             message = "Le jeu s'est arrêté. Touche l'écran pour envoyer le détail.\n\n" + s;

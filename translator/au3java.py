@@ -17,7 +17,7 @@ import au3parse
 
 # Classes du runtime où chercher les fonctions intégrées, par priorité. Une fonction de la classe Ov
 # remplace celle du jeu (son, manette, fenêtre...).
-BUILTIN_CLASSES = ('Bi', 'Fs', 'Sql', 'Mem', 'Gdip', 'Txt', 'Ui')
+BUILTIN_CLASSES = ('Bi', 'Fs', 'Sql', 'Mem', 'Gdip', 'Txt', 'Ui', 'Snd')
 OVERRIDES = 'Ov'
 JAVA_RESERVED = {'int', 'float', 'double', 'long', 'char', 'byte', 'short', 'boolean'}
 MACRO_CLASS = 'Mac'
@@ -149,6 +149,7 @@ class Program:
         self.globals = {}
         self.warnings = []
         self.missing = {}
+        self.com = {}          # méthode COM -> indices de ses paramètres de sortie
 
     def warn(self, where, msg):
         self.warnings.append('%s : %s' % (where, msg))
@@ -160,6 +161,9 @@ class Program:
         fp = au3parse.parse_file(path, os.path.relpath(real, root))
         u = FileUnit(self, fp, real, root)
         self.files[real] = u
+        with open(path, encoding='utf-8-sig', errors='replace') as f:
+            for name, types in re.findall(r'\b(\w+) hresult\(([^)]*)\)', f.read()):
+                self.com[name.lower()] = [i for i, t in enumerate(types.split(';')) if t.endswith('*')]
         for st in fp.top:
             if st[0] == 'include' and not st[3]:
                 inc = os.path.join(os.path.dirname(real), st[2].replace('\\', '/'))
@@ -321,10 +325,15 @@ class Program:
             return [i for s in sigs if len(s[1]) == len(n[2]) for i, t in enumerate(s[1]) if t == 'Ref']
         return [i for i, p in enumerate(f.params) if p[1] and i < len(n[2])]
 
+    def com_outputs(self, n):
+        """Indices des paramètres de sortie (« ptr* », « dword* ») d'une méthode COM, lus dans la description de l'interface."""
+        return [i for i in self.com.get(n[1][2].lower(), []) if i < len(n[2])]
+
     def collect_boxed(self, body, scope, boxed):
         def one(n):
-            if n and n[0] == 'call' and isinstance(n[1], str):
-                for i in self.byref_args(n):
+            com = n and n[0] == 'callv' and n[1][0] == 'dot'
+            if com or n and n[0] == 'call' and isinstance(n[1], str):
+                for i in self.com_outputs(n) if com else self.byref_args(n):
                     a = n[2][i]
                     if a[0] == 'var':
                         if a[1] in scope:
@@ -558,7 +567,8 @@ class ClassWriter:
         return E('Mem.dot(%s, %s)' % (self.ex(base).c, jstr(name)), lv=True)
 
     def x_callv(self, f, args):
-        a = [self.obj(self.ex(x)) for x in args]
+        out = self.p.com_outputs((None, f, args)) if f[0] == 'dot' else ()
+        a = [self.byref(x) if i in out else self.obj(self.ex(x)) for i, x in enumerate(args)]
         if f[0] == 'dot':
             return E('Mem.dotcall(%s)' % ', '.join([self.ex(f[1]).c, jstr(f[2])] + a))
         return E('Rt.call(%s)' % ', '.join([self.ex(f).c] + a))

@@ -103,7 +103,7 @@ public final class Bi {
 
     public static int isdllstruct(Object v) { return is(v instanceof Mem.Struct); }
 
-    public static int isobj(Object v) { return 0; }
+    public static int isobj(Object v) { return is(v instanceof Mem.Com); }
 
     public static int isint(Object v) {
         return is(v instanceof Integer || v instanceof Long || (v instanceof Double && whole((Double) v)));

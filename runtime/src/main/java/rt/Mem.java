@@ -339,7 +339,14 @@ public final class Mem {
     }
 
     public static Object dotcall(Object o, String name, Object... a) {
+        Rt.err = 0;
+        if (o instanceof Com) return ((Com) o).call(name.toLowerCase(), a);
         throw new AuError("Objet COM absent : ." + name + "()");
+    }
+
+    /** Objet COM refait en Java ; les paramètres de sortie arrivent dans des Ref. */
+    interface Com {
+        Object call(String method, Object[] a);
     }
 
     // ----------------------------------------------------------------- DllCall

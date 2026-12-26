@@ -6,10 +6,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
 
-/** Mesure de vitesse : images par seconde et temps de calcul, par tranches de cinq secondes. */
+/** Mesure de vitesse : images par seconde et temps de calcul, par tranches de cinq secondes (les dernières seulement). */
 final class Meter {
     private static final long SLICE_NS = 5_000_000_000L;
-    private static final int MAX = 240;
+    private static final int MAX = 30;
 
     private final long[] work = new long[600];
     private int count;
@@ -44,7 +44,7 @@ final class Meter {
     synchronized String now() { return now; }
 
     synchronized String report(int w, int h) {
-        StringBuilder s = new StringBuilder("Teacher Story Android, mesures\n");
+        StringBuilder s = new StringBuilder("Teacher Story Android, rapport\n");
         s.append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE)
                 .append(", écran ").append(w).append(" x ").append(h).append('\n');
         for (String l : slices) s.append(l).append('\n');

@@ -73,12 +73,12 @@ final class GameView extends View {
         int a = e.getActionMasked();
         float ex = e.getX(), ey = e.getY();
         if (Game.crashed) {
-            if (a == MotionEvent.ACTION_UP) share(Game.message);
+            if (a == MotionEvent.ACTION_UP) share(Game.message + "\n" + Journal.report(getContext()));
             return true;
         }
         if (a == MotionEvent.ACTION_DOWN) sending = send.contains(ex, ey);
         if (sending) {
-            if (a == MotionEvent.ACTION_UP && send.contains(ex, ey)) share(Game.meter.report(getWidth(), getHeight()));
+            if (a == MotionEvent.ACTION_UP && send.contains(ex, ey)) share(Game.meter.report(getWidth(), getHeight()) + Journal.report(getContext()));
             return true;
         }
         int press = a == MotionEvent.ACTION_DOWN ? 1 : a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL ? 0 : -1;
