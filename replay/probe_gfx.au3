@@ -14,8 +14,8 @@ DirCreate($g_sOut)
 FileDelete($g_sOut & "\mesures.txt")
 _GDIPlus_Startup()
 Main()
+If Not FileExists("/system") And FileExists("C:\Windows\Fonts\arial.ttf") Then FontMetrics()
 _GDIPlus_Shutdown()
-If FileExists(@WindowsDir & "\Fonts\arial.ttf") Then FontMetrics()
 
 Func Begin($iW, $iH, $iColor = 0xFFFFFFFF)
     $g_hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32ARGB)
@@ -336,23 +336,41 @@ Func Gdi()
     _WinAPI_SelectObject($hDC, $hOld)
 EndFunc
 
-; Hauteurs et chasses entieres d'Arial (police remplacee sur Android), par taille en pixels.
+; Mesures entieres d'Arial (police remplacee sur Android), par taille en pixels : gras, taille, ligne de base
+; du texte GDI+, puis marge gauche et chasse de chaque caractere de 32 a 255.
 Func FontMetrics()
     Local $sOut = "", $hDC = _WinAPI_CreateCompatibleDC(0)
+    Local $hFam = _GDIPlus_FontFamilyCreate("Arial"), $hBrush = _GDIPlus_BrushCreateSolid(0xFF000000)
     For $iBold = 0 To 1
         For $iPx = 6 To 48
+            Begin(60, 80)
+            Modes(5, 2, 0, 1)
+            Local $hFont = _GDIPlus_FontCreate($hFam, $iPx, $iBold, 2), $hFmt = _GDIPlus_StringFormatCreate()
+            _GDIPlus_GraphicsDrawStringEx($g_hG, "H", $hFont, _GDIPlus_RectFCreate(4, 4, 500, 500), $hFmt, $hBrush)
+            Local $iBase = -1
+            For $y = 79 To 0 Step -1
+                For $x = 0 To 59
+                    If BitAND(_GDIPlus_BitmapGetPixel($g_hBmp, $x, $y), 0xFFFFFF) = 0 Then
+                        $iBase = $y + 1 - 4
+                        ExitLoop 2
+                    EndIf
+                Next
+            Next
+            _GDIPlus_StringFormatDispose($hFmt)
+            _GDIPlus_FontDispose($hFont)
+            _GDIPlus_GraphicsDispose($g_hG)
+            _GDIPlus_BitmapDispose($g_hBmp)
             Local $aF = DllCall("gdi32.dll", "handle", "CreateFontW", "int", -$iPx, "int", 0, "int", 0, "int", 0, "int", ($iBold ? 700 : 400), _
                     "dword", 0, "dword", 0, "dword", 0, "dword", 1, "dword", 0, "dword", 0, "dword", 3, "dword", 0, "wstr", "Arial")
             Local $hOld = _WinAPI_SelectObject($hDC, $aF[0])
-            Local $tM = DllStructCreate("long[11];wchar[4];byte[8]")
-            DllCall("gdi32.dll", "bool", "GetTextMetricsW", "handle", $hDC, "struct*", $tM)
-            Local $tW = DllStructCreate("int[224]")
-            DllCall("gdi32.dll", "bool", "GetCharWidth32W", "handle", $hDC, "uint", 32, "uint", 255, "struct*", $tW)
-            $sOut &= $iBold & " " & $iPx & " " & DllStructGetData($tM, 1, 1) & " " & DllStructGetData($tM, 1, 2) & " " & DllStructGetData($tM, 1, 3)
-            For $i = 1 To 224
-                $sOut &= " " & DllStructGetData($tW, 1, $i)
+            Local $tW = DllStructCreate("int[672]")
+            DllCall("gdi32.dll", "bool", "GetCharABCWidthsW", "handle", $hDC, "uint", 32, "uint", 255, "struct*", $tW)
+            $sOut &= $iBold & " " & $iPx & " " & $iBase
+            For $i = 0 To 223
+                Local $iA = DllStructGetData($tW, 1, 3 * $i + 1)
+                $sOut &= " " & $iA & " " & ($iA + DllStructGetData($tW, 1, 3 * $i + 2) + DllStructGetData($tW, 1, 3 * $i + 3))
             Next
-            $sOut &= @CRLF
+            $sOut &= @LF
             _WinAPI_SelectObject($hDC, $hOld)
             _WinAPI_DeleteObject($aF[0])
         Next

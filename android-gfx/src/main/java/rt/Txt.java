@@ -264,9 +264,36 @@ public final class Txt {
         M.setFontFeatureSettings("'kern' 0, 'liga' 0");
     }
 
+    /** Mesures entières d'Arial relevées sur Windows, par graisse et taille : hauteur, puis chasse des caractères 32 à 255. */
+    private static int[][] arialCells;
+
+    /** Ligne du tableau pour cette police, ou null (autre police, taille non relevée). */
+    private static int[] arialCells(Font f) {
+        if (arialFamily == null || f.m != arialFamily.m && f.m != arialFamily.boldM) return null;
+        if (arialCells == null) {
+            arialCells = new int[2 * ARIAL_SIZES][];
+            try (java.io.BufferedReader r = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(Txt.class.getResourceAsStream("/rt/arial.txt"), "US-ASCII"))) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    String[] v = l.split(" ");
+                    int[] a = new int[v.length - 2];
+                    for (int i = 0; i < a.length; i++) a[i] = Integer.parseInt(v[i + 2]);
+                    arialCells[Integer.parseInt(v[0]) * ARIAL_SIZES + Integer.parseInt(v[1])] = a;
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        int ppem = Math.round(f.px);
+        return ppem >= ARIAL_SIZES ? null : arialCells[(f.m == arialFamily.m ? 0 : ARIAL_SIZES) + ppem];
+    }
+
+    private static final int ARIAL_SIZES = 49;
+
     /** Hauteur, en pixels entiers, du haut de la ligne à la ligne de base quand GDI+ cale le texte sur la grille. */
     private static int ascent(Font f) {
-        return (int) Math.round(f.m.ascent * f.px);
+        int[] a = arialCells(f);
+        return a != null ? a[0] : (int) Math.round(f.m.ascent * f.px);
     }
 
     private static Line line(Font f, Format k, String s) {
@@ -349,9 +376,16 @@ public final class Txt {
 
     private static void cells(Canvas c, String s, int x, int base, Font f, Paint p) {
         int ppem = Math.round(f.px);
+        int[] a = arialCells(f);
         p.setFilterBitmap(false);
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
+            if (f.m.hinted) {
+                String t = String.valueOf(ch);
+                c.drawText(t, x, base, p);
+                x += a != null && ch >= 32 && ch < 256 ? a[ch - 31] : Math.round(p.measureText(t));
+                continue;
+            }
             Cell k = cell(f.m, ppem, ch);
             if (k == null) {
                 // Caractère absent de la police : Arial prend le relais, comme dans Windows.
@@ -446,7 +480,8 @@ public final class Txt {
         float m = margin(f, k);
         float top = k.lineAlign == 1 ? y + (h - l.lineH * l.lines.size()) / 2 : k.lineAlign == 2 ? y + h - l.lineH * l.lines.size() : y;
         boolean fit = g.text == 1 || g.text == 3 || g.text == 0;
-        boolean cells = g.text == 1 && !f.m.hinted && !f.fakeBold && !f.fakeItalic && g.m.isIdentity();
+        float half = g.half() ? 1 : 0.5f;
+        boolean cells = g.text == 1 && (!f.m.hinted || arialCells(f) != null) && !f.fakeBold && !f.fakeItalic && g.m.isIdentity();
         for (int i = 0; i < l.lines.size(); i++) {
             Line n = l.lines.get(i);
             float ox = k.align == 1 ? x + (w - n.w) / 2 : k.align == 2 ? x + w - m - n.w : x + m;
@@ -455,10 +490,9 @@ public final class Txt {
                 c.drawText(n.s, ox, base + (float) (f.m.ascent * f.px), p);
                 continue;
             }
-            // GDI+ cale l'origine sur la grille, après le demi-pixel du mode Half (moitiés vers le bas).
-            double half = g.half() ? 1 : 0.5;
+            // GDI+ cale l'origine sur la grille : au plus proche, moitiés vers la gauche.
             ox = (float) Math.ceil(ox - half);
-            base = (float) (Math.ceil(base - half) + 1 + ascent(f));
+            base = Math.round(base + ascent(f) - half + 0.5f);
             if (!cells) c.drawText(n.s, ox, base, p);
             else cells(c, n.s, (int) ox, (int) base, f, p);
         }
