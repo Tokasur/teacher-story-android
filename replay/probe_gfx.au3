@@ -472,42 +472,49 @@ Func FontMetrics()
     FileWrite($g_sOut & "\arial.txt", $sOut)
 EndFunc
 
-; Place de chaque lettre d'Arial dans un mot : GDI+ resserre ou ecarte les lettres calees sur la grille.
+; Place de chaque lettre d'Arial dans un mot : GDI+ resserre les lettres calees sur la grille quand le mot devient trop large.
 Func CharPlaces()
-    Local $aText[12] = ["Classement", "Chez soi", "Forums", "Jouer", "Objectifs", "Aucun redoublant", "(reste 4 cours)", "Soir", "/ 20", "Millimetre", "mmmmmm", "iiiiiiiiii"]
-    Local $sLog = $g_sOut & "\places.txt"
+    Local $aText = StringSplit("Classement|Chez soi|Forums|Jouer|Objectifs|Aucun redoublant|(reste 4 cours)|Soir|/ 20|Millimetre|mmmmmm|iiiiiiiiii|" & _
+            "Choisir cette mission|Inconnu|Jean-Baptiste|Georgette|Vos objectifs :|Dossiers du psy :|La classe de|a besoin de vos connaissances en|" & _
+            "Mentions 'Tres Bien' x 4|Bonne chance, Mr Norray|Votre salaire du mois|Niveau 3|Experience|Difficulte :|Caractere|Musique|Sons|Aide|" & _
+            "mmmmmmmmmmmm|immimmimm|m m m m m m|i i i i i i i i|nnnnnnnnnnnnnnnn|Le professeur a termine son cours en avance|Suivant|Annuler|Reprendre la partie|Heures supplementaires", "|")
+    Local $aSize[14] = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 12, 13.5, 14]
+    Local $sLog = $g_sOut & "\places.txt", $sOut = ""
     FileDelete($sLog)
     Local $hBrush = _GDIPlus_BrushCreateSolid(0xFF000000)
     For $iStyle = 0 To 1
-        For $iPx = 9 To 24
-            Begin(300, 12 * 40)
+        For $s = 0 To 13
+            Begin(500, $aText[0] * 24)
             Modes(5, 2, 0, 1)
-            Local $hFont = _GDIPlus_FontCreate($g_ahFam[0], $iPx, $iStyle, 2)
-            For $t = 0 To 11
-                Local $iLen = StringLen($aText[$t]), $aRanges[$iLen + 1][2]
-                $aRanges[0][0] = $iLen
-                For $i = 1 To $iLen
-                    $aRanges[$i][0] = $i - 1
-                    $aRanges[$i][1] = 1
-                Next
-                Local $hFmt = _GDIPlus_StringFormatCreate()
-                _GDIPlus_StringFormatSetMeasurableCharacterRanges($hFmt, $aRanges)
-                Local $tLay = _GDIPlus_RectFCreate(4, $t * 40 + 2, 1000, 100)
+            Local $hFont = _GDIPlus_FontCreate($g_ahFam[0], $aSize[$s], $iStyle)
+            For $t = 1 To $aText[0]
+                Local $iLen = StringLen($aText[$t]), $hFmt = _GDIPlus_StringFormatCreate(), $sLine = $iStyle & "|" & $aSize[$s] & "|" & $aText[$t] & "|"
+                Local $tLay = _GDIPlus_RectFCreate(4, $t * 24 - 22, 1000, 100)
                 _GDIPlus_GraphicsDrawStringEx($g_hG, $aText[$t], $hFont, $tLay, $hFmt, $hBrush)
-                Local $aRgn = _GDIPlus_GraphicsMeasureCharacterRanges($g_hG, $aText[$t], $hFont, $tLay, $hFmt)
-                Local $sLine = $iStyle & " " & $iPx & " " & $t
-                For $i = 1 To $iLen
-                    Local $tB = _GDIPlus_RectFCreate()
-                    DllCall($__g_hGDIPDll, "int", "GdipGetRegionBounds", "handle", $aRgn[$i], "handle", $g_hG, "struct*", $tB)
-                    $sLine &= " " & StringFormat("%.4g:%.4g", DllStructGetData($tB, "X"), DllStructGetData($tB, "Width"))
-                    _GDIPlus_RegionDispose($aRgn[$i])
+                ; Au plus 32 plages par format.
+                For $iFrom = 0 To $iLen - 1 Step 32
+                    Local $iCount = ($iLen - $iFrom > 32 ? 32 : $iLen - $iFrom), $aRanges[$iCount + 1][2]
+                    $aRanges[0][0] = $iCount
+                    For $i = 1 To $iCount
+                        $aRanges[$i][0] = $iFrom + $i - 1
+                        $aRanges[$i][1] = 1
+                    Next
+                    _GDIPlus_StringFormatSetMeasurableCharacterRanges($hFmt, $aRanges)
+                    Local $aRgn = _GDIPlus_GraphicsMeasureCharacterRanges($g_hG, $aText[$t], $hFont, $tLay, $hFmt)
+                    For $i = 1 To $iCount
+                        Local $tB = _GDIPlus_RectFCreate()
+                        DllCall($__g_hGDIPDll, "int", "GdipGetRegionBounds", "handle", $aRgn[$i], "handle", $g_hG, "struct*", $tB)
+                        $sLine &= " " & StringFormat("%.4g:%.4g", DllStructGetData($tB, "X"), DllStructGetData($tB, "Width"))
+                        _GDIPlus_RegionDispose($aRgn[$i])
+                    Next
                 Next
-                FileWriteLine($sLog, $sLine)
+                $sOut &= $sLine & @CRLF
                 _GDIPlus_StringFormatDispose($hFmt)
             Next
             _GDIPlus_FontDispose($hFont)
-            Finish("places_" & $iStyle & "_" & $iPx)
+            Finish("places_" & $iStyle & "_" & $aSize[$s])
         Next
     Next
+    FileWrite($sLog, $sOut)
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
