@@ -1,0 +1,57 @@
+name: Captures Windows
+
+# Fait tourner le vrai jeu sur Windows en partie rejouee (dossier replay) et
+# enregistre des images et l'etat du jeu : la reference pour l'affichage.
+on:
+  workflow_dispatch:
+  push:
+    paths: [ 'replay/**', '.github/workflows/capture-windows.yml', 'upstream' ]
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Installer AutoIt
+        shell: pwsh
+        run: choco install autoit -y --no-progress
+      - name: Ecran de 1920 x 1080
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        continue-on-error: true
+      - name: Jouer la partie rejouee
+        shell: pwsh
+        run: |
+          python replay/patch.py upstream game
+          $a = (Get-ChildItem "C:\Program Files (x86)\AutoIt3" -Filter AutoIt3_x64.exe | Select-Object -First 1).FullName
+          $p = Start-Process $a -ArgumentList "/ErrorStdOut", "main.au3" -WorkingDirectory game\src -PassThru -RedirectStandardOutput jeu.log
+          if (-not $p.WaitForExit(600000)) { Write-Host "jeu : trop long" }
+          New-Item -ItemType Directory -Force game\replay_out | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$pwd\game\replay_out\ecran.png")
+          if (-not $p.HasExited) { $p.Kill() }
+          Get-Content jeu.log
+          Copy-Item jeu.log game\replay_out\sortie.txt
+          Copy-Item game\logs game\replay_out\logs -Recurse -ErrorAction SilentlyContinue
+          Copy-Item game\savegame.db game\replay_out\ -ErrorAction SilentlyContinue
+      - name: Publier les captures
+        if: always()
+        shell: bash
+        run: |
+          cd game/replay_out
+          git init -q -b captures-windows
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git config core.autocrlf false
+          git add -A
+          git commit -q -m "Captures Windows pour ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" captures-windows

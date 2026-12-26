@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Fabrique une copie du jeu qui se rejoue a l'identique (partie rejouee).
+
+Usage : patch.py <upstream> <destination>
+
+La copie est la meme pour le vrai AutoIt (Windows) et pour le Java traduit :
+- l'horloge des minuteurs avance d'un pas fixe par image (Replay_Clock) ;
+- la date et l'heure sont fixes, le tirage aleatoire part d'une graine fixe ;
+- la souris suit le scenario (scenario.au3) ;
+- des images et l'etat du jeu sont enregistres aux moments choisis.
+Rien d'autre n'est change : un ecart entre les deux versions vient du portage.
+"""
+import os
+import re
+import shutil
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+DATE = {'YEAR': '"2026"', 'MON': '"12"', 'MDAY': '"15"', 'HOUR': '"10"', 'MIN': '"30"', 'SEC': '"25"', 'MSEC': '"500"'}
+
+
+def split_code(line):
+    """Decoupe une ligne en morceaux (est_du_code, texte) : chaines et commentaires a part."""
+    out, i, start = [], 0, 0
+    while i < len(line):
+        c = line[i]
+        if c in '"\'':
+            out.append((True, line[start:i]))
+            j = line.find(c, i + 1)
+            j = len(line) if j < 0 else j + 1
+            out.append((False, line[i:j]))
+            i = start = j
+        elif c == ';':
+            out.append((True, line[start:i]))
+            out.append((False, line[i:]))
+            return out
+        else:
+            i += 1
+    out.append((True, line[start:]))
+    return out
+
+
+def patch_code(s):
+    s = re.sub(r'\bTimerInit\s*\(\s*\)', 'Replay_TimerInit()', s)
+    s = re.sub(r'\bTimerDiff\s*\(', 'Replay_TimerDiff(', s)
+    s = re.sub(r'\bGUIGetCursorInfo\s*\([^()]*(\[[^\]]*\])?[^()]*\)', 'Replay_Cursor()', s)
+    s = re.sub(r'\b_NowCalc\s*\(\s*\)', '"2026/12/15 10:30:25"', s)
+    s = re.sub(r'@(YEAR|MON|MDAY|HOUR|MIN|SEC|MSEC)\b', lambda m: DATE[m.group(1).upper()], s, flags=re.I)
+    return s
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise SystemExit('motif attendu une fois, trouve %d fois : %s' % (text.count(old), old))
+    return text.replace(old, new)
+
+
+def main():
+    up, dst = sys.argv[1], sys.argv[2]
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    os.makedirs(dst)
+    for d in ('assets', 'lang'):
+        shutil.copytree(os.path.join(up, d), os.path.join(dst, d))
+    for root, _, files in os.walk(os.path.join(up, 'src')):
+        rel = os.path.relpath(root, up)
+        os.makedirs(os.path.join(dst, rel), exist_ok=True)
+        for f in files:
+            a, b = os.path.join(root, f), os.path.join(dst, rel, f)
+            if not f.endswith('.au3'):
+                shutil.copyfile(a, b)
+                continue
+            raw = open(a, 'rb').read()
+            bom = raw.startswith(b'\xef\xbb\xbf')
+            text = raw.decode('utf-8-sig')
+            nl = '\r\n' if '\r\n' in text else '\n'
+            text = nl.join(''.join(patch_code(t) if code else t for code, t in split_code(l)) for l in text.split(nl))
+            if f == 'main.au3':
+                m = '$g_tScene = Scene_CreateState()' + nl
+                text = replace_once(text, nl + m, nl + 'Replay_Start()' + nl + m)
+                i = text.index('#include')
+                text = text[:i] + '#include "replay.au3"' + nl + text[i:]
+                text = replace_once(text, '        Engine_RefreshWindowActive()' + nl,
+                                    '        Replay_BeforeFrame()' + nl + '        Engine_RefreshWindowActive()' + nl)
+                text = replace_once(text, '        Perf_OnFrameEnd($hFrameTimer)' + nl, '        Replay_AfterFrame()' + nl)
+                text = replace_once(text, '        Game_SyncFrame($hFrameTimer)' + nl, '')
+            open(b, 'wb').write((b'\xef\xbb\xbf' if bom else b'') + text.encode('utf-8'))
+    for f in ('replay.au3', 'scenario.au3'):
+        shutil.copyfile(os.path.join(HERE, f), os.path.join(dst, 'src', f))
+
+
+if __name__ == '__main__':
+    main()
