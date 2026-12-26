@@ -1,0 +1,51 @@
+name: References Windows
+
+# Produit les resultats de reference avec le vrai AutoIt : comportement du
+# langage, puis suite de tests de TommyDDR. A relancer seulement quand les
+# sondes ou la version d'origine changent.
+on:
+  workflow_dispatch:
+  push:
+    paths: [ 'semantics/**', '.github/workflows/reference-windows.yml', 'upstream' ]
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Installer AutoIt
+        shell: pwsh
+        run: choco install autoit -y --no-progress
+      - name: Sondes du langage
+        shell: pwsh
+        run: |
+          $a = (Get-ChildItem "C:\Program Files (x86)\AutoIt3" -Filter AutoIt3_x64.exe | Select-Object -First 1).FullName
+          (Get-Item $a).VersionInfo.FileVersion | Out-File semantics\ref_version.txt -Encoding utf8
+          foreach ($s in 'probe_exprs', 'probe_stmt') {
+            $p = Start-Process $a -ArgumentList "/ErrorStdOut", "$s.au3" -WorkingDirectory semantics -PassThru -RedirectStandardOutput "$s.log"
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "$s : trop long" }
+            Get-Content "$s.log"
+          }
+          if (Test-Path semantics\out_stmt.txt) { Move-Item semantics\out_stmt.txt semantics\ref_stmt.txt -Force }
+      - name: Tests de TommyDDR (x64)
+        shell: pwsh
+        run: |
+          $a = (Get-ChildItem "C:\Program Files (x86)\AutoIt3" -Filter AutoIt3_x64.exe | Select-Object -First 1).FullName
+          $p = Start-Process $a -ArgumentList "/ErrorStdOut", "run_all.au3" -WorkingDirectory upstream\tests -PassThru -WindowStyle Hidden
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host "tests : trop long" }
+          if (Test-Path upstream\tests\last_results.txt) { Get-Content upstream\tests\last_results.txt -TotalCount 20 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: references
+          path: |
+            semantics/ref_*.txt
+            upstream/tests/last_results.txt
+            *.log
+          retention-days: 7
