@@ -34,6 +34,7 @@ verifier() { # nom : le jeu doit tourner sans avoir signalé d'arrêt
     adb logcat -d | grep -q "Le jeu s'est arrêté" && panne "$1 : le jeu a signalé une erreur"
 }
 ECHECS=0
+adb logcat -d | grep -q "Zone de jeu affichée" || panne "le cours ne s'est pas ouvert : $(adb logcat -d | grep -E "Toucher|Doigt posé" | tail -1)"
 verifier 5-cours
 adb shell dumpsys meminfo $APP | head -60 > essai/memoire.txt
 

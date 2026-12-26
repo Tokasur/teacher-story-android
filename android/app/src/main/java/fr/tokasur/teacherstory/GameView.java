@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.Build;
+import android.util.Log;
 import android.view.DisplayCutout;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -115,8 +116,8 @@ final class GameView extends View {
     }
 
     /**
-     * Toucher court : clic. Doigt posé : l'infobulle s'affiche comme sous la souris, puis clic droit (fiche d'un élève,
-     * abandon d'une action). Doigt qui glisse : la page défile, ou l'image grossie se déplace.
+     * Toucher : clic, quand le doigt se lève. Doigt posé sur la zone de jeu : l'infobulle s'affiche comme sous la souris,
+     * puis clic droit (fiche d'un élève, abandon d'une action) ; ailleurs, un appui long reste un clic. Doigt qui glisse : la page défile, ou l'image grossie se déplace.
      */
     @Override public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
@@ -146,7 +147,7 @@ final class GameView extends View {
             case MotionEvent.ACTION_UP:
                 removeCallbacks(hold);
                 if (button != null && button.place.contains(ex, ey)) act(button.action);
-                else if (part != null && !spent) Touch.click(part.x(downX), part.y(downY), false);
+                else if (part != null && !spent) click(false);
                 break;
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(hold);
@@ -166,7 +167,13 @@ final class GameView extends View {
         part = button == null ? stage.part(ex, ey) : null;
         if (part == null) return;
         Touch.move(part.x(ex), part.y(ey));
-        postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+        if (stage.inGame(part.x(ex), part.y(ey))) postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+    }
+
+    private void click(boolean rightButton) {
+        int x = part.x(downX), y = part.y(downY);
+        Log.i("TeacherStory", (rightButton ? "Doigt posé " : "Toucher ") + x + ", " + y);
+        Touch.click(x, y, rightButton);
     }
 
     private void move(float ex, float ey) {
@@ -196,6 +203,6 @@ final class GameView extends View {
     private void held() {
         spent = true;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        Touch.click(part.x(downX), part.y(downY), true);
+        click(true);
     }
 }

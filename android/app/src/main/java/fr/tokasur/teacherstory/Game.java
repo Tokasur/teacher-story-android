@@ -166,6 +166,7 @@ final class Game {
     private static boolean fresh;
     private static final Paint COPY = new Paint();
     private static long last;
+    private static boolean playing;
 
     static {
         COPY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
@@ -181,6 +182,10 @@ final class Game {
         }
         new Canvas(t).drawBitmap(b, 0, 0, COPY);
         f.zones = new Zones();
+        if (f.zones.game != playing) {
+            playing = !playing;
+            Journal.note(playing ? "Zone de jeu affichée" : "Page affichée");
+        }
         synchronized (FRAMES) {
             int s = next;
             next = back;

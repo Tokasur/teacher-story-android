@@ -70,6 +70,8 @@ final class Stage {
     boolean split;
     /** La page affichée défile en hauteur. */
     boolean scrolls;
+    /** Zone de jeu dans l'image du jeu ; vide sur les écrans sans zone de jeu. */
+    private final Rect game = new Rect();
     /** Écran complet : agrandissement choisi, et déplacement depuis le centre en pixels de l'écran. */
     float zoom = 1;
     float panX;
@@ -90,6 +92,8 @@ final class Stage {
         if (s != split) zoom = 1;
         split = s;
         scrolls = !split && f.zones.scrolls;
+        if (f.zones.game) game.set(f.zones.view());
+        else game.setEmpty();
         if (split) {
             // Le fond de la page du jeu, pris au coin d'un rond du menu.
             Rect r = f.zones.icon(0);
@@ -230,6 +234,9 @@ final class Stage {
         for (Part p : parts) if (p.touch.contains(x, y)) return p;
         return null;
     }
+
+    /** Vrai si ce point de l'image du jeu est dans la zone de jeu. */
+    boolean inGame(int x, int y) { return game.contains(x, y); }
 
     Button button(float x, float y) {
         for (Button b : buttons) if (b.place.contains(x, y)) return b;
