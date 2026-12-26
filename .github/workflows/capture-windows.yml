@@ -25,6 +25,13 @@ jobs:
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         continue-on-error: true
+      - name: Dessins elementaires
+        shell: pwsh
+        run: |
+          $a = (Get-ChildItem "C:\Program Files (x86)\AutoIt3" -Filter AutoIt3_x64.exe | Select-Object -First 1).FullName
+          $p = Start-Process $a -ArgumentList "/ErrorStdOut", "probe_gfx.au3" -WorkingDirectory replay -PassThru -RedirectStandardOutput gfx.log
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "dessins : trop long" }
+          Get-Content gfx.log
       - name: Jouer la partie rejouee
         shell: pwsh
         run: |
@@ -41,6 +48,8 @@ jobs:
           if (-not $p.HasExited) { $p.Kill() }
           Get-Content jeu.log
           Copy-Item jeu.log game\replay_out\sortie.txt
+          Copy-Item replay\out_gfx game\replay_out\gfx -Recurse -ErrorAction SilentlyContinue
+          Copy-Item gfx.log game\replay_out\gfx_sortie.txt
           Copy-Item game\logs game\replay_out\logs -Recurse -ErrorAction SilentlyContinue
           Copy-Item game\savegame.db game\replay_out\ -ErrorAction SilentlyContinue
       - name: Publier les captures
