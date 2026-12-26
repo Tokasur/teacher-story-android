@@ -418,4 +418,102 @@ P("truth arr", ($a2 ? 1 : 0) & ($m ? 1 : 0) & (Binary("0x00") ? 1 : 0) & (Binary
 P("cmp arr", ($a2 = "") & ($a2 == "") & ($m = 0) & ($a2 = $a2))
 P("str arr", "[" & $a2 & "|" & $m & "|" & Sum & "]")
 P("cmp bin", (Binary("0x41") = "0x41") & (Binary("0x41") = Binary("0x41")) & (Binary("0x41") = "A"))
+; Indices avec effet de bord : combien de fois et dans quel ordre AutoIt les calcule-t-il ?
+Global $g_iIdx = 0, $g_sIdx = ""
+Global $ai[8], $ai2[8][8]
+Local $mi[]
+IdxReset()
+$ai[Idx("a")] = "v"
+IdxShow("idx affect 1d", $ai)
+IdxReset()
+$ai2[Idx("a")][Idx("b")] = "v"
+IdxShow("idx affect 2d", $ai2)
+IdxReset()
+$ai2[Idx("a")][3] = "v"
+IdxShow("idx affect 2d premier", $ai2)
+IdxReset()
+$ai2[3][Idx("b")] = "v"
+IdxShow("idx affect 2d second", $ai2)
+IdxReset()
+$ai[Idx("a")] = "v" & Idx("d")
+IdxShow("idx affect droite", $ai)
+IdxReset()
+$ai[Idx("a")] += 5
+IdxShow("idx plus", $ai)
+IdxReset()
+$ai[Idx("a")] &= "z" & Idx("d")
+IdxShow("idx et droite", $ai)
+IdxReset()
+$ai2[Idx("a")][Idx("b")] &= "z"
+IdxShow("idx et 2d", $ai2)
+IdxReset()
+$mi["k" & Idx("a")] = "v"
+IdxShow("idx map", $mi["k0"] & "/" & $mi["k1"] & "/" & $mi["k2"])
+IdxReset()
+Local $vi = $ai[Idx("a")] & $ai2[Idx("b")][Idx("c")]
+IdxShow("idx lecture", $vi)
+IdxReset()
+ByR($ai[Idx("a")])
+IdxShow("idx byref", $ai)
+IdxReset()
+Local $an[3] = [$ai, $ai, $ai]
+IdxReset()
+$vi = ($an[Idx("a")])[Idx("b")]
+IdxShow("idx imbrique lecture", $vi)
+IdxReset()
+$ai[$ai2[Idx("a")][Idx("b")] = "" ? 6 : 7] = "w"
+IdxShow("idx dans idx", $ai)
+IdxReset()
+ReDim $ai[7 + Idx("a")]
+IdxShow("idx redim", UBound($ai))
+IdxReset()
+Local $ad[2 + Idx("a")][2 + Idx("b")]
+IdxShow("idx declaration", UBound($ad) & "x" & UBound($ad, 2))
+IdxReset()
+For $ii = Idx("a") To 2 + Idx("b") Step 1 + Idx("c") - 2
+    $g_sIdx &= "i" & $ii & " "
+Next
+IdxShow("idx for", "")
+IdxReset()
+Switch Idx("a")
+    Case Idx("b") To Idx("c")
+        $g_sIdx &= "dedans "
+    Case Idx("d"), Idx("e")
+        $g_sIdx &= "ailleurs "
+EndSwitch
+IdxShow("idx switch", "")
+IdxReset()
+Local $ti = DllStructCreate("int a[8]")
+$ti.a(Idx("a") + 1) = 9
+IdxShow("idx struct", DllStructGetData($ti, 1, 1) & DllStructGetData($ti, 1, 2) & DllStructGetData($ti, 1, 3))
 FileClose($g_hOut)
+
+Func Idx($s)
+    $g_iIdx += 1
+    $g_sIdx &= $s & ($g_iIdx - 1) & " "
+    Return $g_iIdx - 1
+EndFunc
+
+Func IdxReset()
+    $g_iIdx = 0
+    $g_sIdx = ""
+    For $i = 0 To 7
+        $ai[$i] = $i * 10
+        For $j = 0 To 7
+            $ai2[$i][$j] = ""
+        Next
+    Next
+EndFunc
+
+Func IdxShow($sName, $v)
+    Local $s = ""
+    If IsArray($v) And UBound($v, 0) = 2 Then
+        For $i = 0 To UBound($v) - 1
+            For $j = 0 To UBound($v, 2) - 1
+                If $v[$i][$j] <> "" Then $s &= "[" & $i & "," & $j & "]=" & $v[$i][$j] & " "
+            Next
+        Next
+        $v = $s
+    EndIf
+    P($sName & " (" & $g_sIdx & ")", $v)
+EndFunc

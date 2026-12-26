@@ -78,6 +78,11 @@ public final class Ui {
         return ok(WINDOW);
     }
 
+    public static int guidelete(Object win) {
+        ok(null);
+        return 1;
+    }
+
     /** Envoie un message à la fenêtre, comme Windows. */
     public static void send(int msg, Object wp, Object lp) {
         Object f = HANDLERS.get(msg);

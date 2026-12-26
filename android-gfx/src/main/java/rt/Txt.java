@@ -46,6 +46,11 @@ public final class Txt {
 
     private static Family arialFamily;
 
+    private static Family arialFamily() {
+        if (arialFamily == null) arialFamily = load(arial, arialBold);
+        return arialFamily;
+    }
+
     private static void ok() {
         Rt.err = 0;
         Rt.ext = 0;
@@ -74,8 +79,7 @@ public final class Txt {
     public static Object _gdiplus_fontfamilycreate(String name) {
         ok();
         if (!name.equalsIgnoreCase("Arial") && !name.equalsIgnoreCase("Tahoma")) return fail(14);
-        if (arialFamily == null) arialFamily = load(arial, arialBold);
-        return arialFamily == null ? fail(14) : arialFamily;
+        return arialFamily() == null ? fail(14) : arialFamily;
     }
 
     public static Object _gdiplus_fontfamilydispose(Object f) {
@@ -272,6 +276,97 @@ public final class Txt {
         return l;
     }
 
+    /** Lettre dessinée d'avance pour une police sans calage : pixels dont le centre est dans le contour. */
+    private static final class Cell {
+        android.graphics.Bitmap b;
+        int left;
+        int top;
+        int advance;
+    }
+
+    private static final java.util.HashMap<Ttf, java.util.HashMap<Integer, Cell>> CELLS = new java.util.HashMap<>();
+
+    private static Cell cell(Ttf t, int ppem, char ch) {
+        java.util.HashMap<Integer, Cell> all = CELLS.get(t);
+        if (all == null) CELLS.put(t, all = new java.util.HashMap<>());
+        int key = ppem << 16 | ch;
+        Cell r = all.get(key);
+        if (r != null || all.containsKey(key)) return r;
+        int g = t.glyph(ch);
+        if (g != 0) {
+            r = new Cell();
+            r.advance = (int) Math.floor(t.advance(g) * ppem + 0.5);
+            fill(r, t.outline(g), ppem);
+        }
+        all.put(key, r);
+        return r;
+    }
+
+    /** Un bord qui passe pile par un centre de pixel compte pour la gauche et le bas, comme dans Windows. */
+    private static final double EDGE = 1 / 80.0;
+
+    private static void fill(Cell r, ArrayList<double[]> shape, int ppem) {
+        double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (double[] c : shape) {
+            for (int i = 0; i < c.length; i += 2) {
+                c[i] = c[i] * ppem - EDGE;
+                c[i + 1] = -c[i + 1] * ppem + EDGE / 4;
+                x0 = Math.min(x0, c[i]);
+                x1 = Math.max(x1, c[i]);
+                y0 = Math.min(y0, c[i + 1]);
+                y1 = Math.max(y1, c[i + 1]);
+            }
+        }
+        if (x0 > x1) return;
+        r.left = (int) Math.floor(x0);
+        r.top = (int) Math.floor(y0);
+        int w = (int) Math.ceil(x1) - r.left + 1, h = (int) Math.ceil(y1) - r.top + 1;
+        int[] turn = new int[w * h];
+        for (double[] c : shape) {
+            for (int i = 0; i < c.length; i += 2) {
+                int j = (i + 2) % c.length;
+                double ax = c[i] - r.left, ay = c[i + 1] - r.top, bx = c[j] - r.left, by = c[j + 1] - r.top;
+                if (ay == by) continue;
+                int d = by > ay ? 1 : -1;
+                int last = (int) Math.ceil(Math.max(ay, by) - 0.5);
+                for (int y = (int) Math.ceil(Math.min(ay, by) - 0.5); y < last; y++) {
+                    int x = (int) Math.ceil(ax + (y + 0.5 - ay) * (bx - ax) / (by - ay) - 0.5);
+                    if (x < w) turn[y * w + x] += d;
+                }
+            }
+        }
+        int[] px = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0, in = 0; x < w; x++) {
+                in += turn[y * w + x];
+                if (in != 0) px[y * w + x] = 0xFFFFFFFF;
+            }
+        }
+        r.b = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                .extractAlpha();
+        r.b.setDensity(android.graphics.Bitmap.DENSITY_NONE);
+    }
+
+    private static void cells(Canvas c, String s, int x, int base, Font f, Paint p) {
+        int ppem = Math.round(f.px);
+        p.setFilterBitmap(false);
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            Cell k = cell(f.m, ppem, ch);
+            if (k == null) {
+                // Caractère absent de la police : Arial prend le relais, comme dans Windows.
+                p.setTypeface(arialFamily().face);
+                String t = String.valueOf(ch);
+                c.drawText(t, x, base, p);
+                x += Math.round(p.measureText(t));
+                p.setTypeface(f.face);
+                continue;
+            }
+            if (k.b != null) c.drawBitmap(k.b, x + k.left, base + k.top, p);
+            x += k.advance;
+        }
+    }
+
     private static float margin(Font f, Format k) { return k.typo ? 0 : f.px / 6; }
 
     private static Layout layout(Font f, Format k, String text, float w, float h) {
@@ -351,17 +446,21 @@ public final class Txt {
         float m = margin(f, k);
         float top = k.lineAlign == 1 ? y + (h - l.lineH * l.lines.size()) / 2 : k.lineAlign == 2 ? y + h - l.lineH * l.lines.size() : y;
         boolean fit = g.text == 1 || g.text == 3 || g.text == 0;
+        boolean cells = g.text == 1 && !f.m.hinted && !f.fakeBold && !f.fakeItalic && g.m.isIdentity();
         for (int i = 0; i < l.lines.size(); i++) {
             Line n = l.lines.get(i);
             float ox = k.align == 1 ? x + (w - n.w) / 2 : k.align == 2 ? x + w - m - n.w : x + m;
             float base = top + l.lineH * i;
-            if (fit) {
-                // GDI+ cale l'origine sur la grille après le demi-pixel du mode Half (moitiés vers le bas).
-                double half = g.half() ? 1 : 0.5;
-                ox = (float) Math.ceil(ox - half);
-                base = (float) (Math.ceil(base - half) + ascent(f));
-            } else base += (float) (f.m.ascent * f.px);
-            c.drawText(n.s, ox, base, p);
+            if (!fit) {
+                c.drawText(n.s, ox, base + (float) (f.m.ascent * f.px), p);
+                continue;
+            }
+            // GDI+ cale l'origine sur la grille, après le demi-pixel du mode Half (moitiés vers le bas).
+            double half = g.half() ? 1 : 0.5;
+            ox = (float) Math.ceil(ox - half);
+            base = (float) (Math.ceil(base - half) + 1 + ascent(f));
+            if (!cells) c.drawText(n.s, ox, base, p);
+            else cells(c, n.s, (int) ox, (int) base, f, p);
         }
         return Rt.b(true);
     }

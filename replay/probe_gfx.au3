@@ -53,6 +53,7 @@ Func Main()
     MakeSource()
     Texts()
     Wraps()
+    Aligns()
     Shapes()
     Images()
     Colors()
@@ -102,6 +103,34 @@ Func Texts()
                     _GDIPlus_FontDispose($hFont)
                 Next
                 Finish("texte_" & $f & "_" & $iStyle & "_" & $iHint)
+            Next
+        Next
+    Next
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+; Placement au quart de pixel : 8 decalages par rangee, une rangee par taille, une image par alignement.
+Func Aligns()
+    Local $aSize[6] = [6, 8, 9, 12, 18, 24]
+    Local $hBrush = _GDIPlus_BrushCreateSolid(0xFF000000)
+    For $f = 0 To 1
+        For $iAlign = 0 To 2
+            For $iVert = 0 To 2
+                Begin(8 * 100, 6 * 80)
+                Modes(5, 2, 0, 1)
+                For $s = 0 To 5
+                    Local $hFont = _GDIPlus_FontCreate($g_ahFam[$f], $aSize[$s], 0)
+                    Local $hFmt = _GDIPlus_StringFormatCreate()
+                    _GDIPlus_StringFormatSetAlign($hFmt, $iAlign)
+                    _GDIPlus_StringFormatSetLineAlign($hFmt, $iVert)
+                    For $i = 0 To 7
+                        Local $tLay = _GDIPlus_RectFCreate($i * 100 + 4 + $i / 8, $s * 80 + 4 + $i / 8, 90, 72)
+                        _GDIPlus_GraphicsDrawStringEx($g_hG, "IiL" & ($iVert = 1 ? @CRLF & "Li" : ""), $hFont, $tLay, $hFmt, $hBrush)
+                    Next
+                    _GDIPlus_StringFormatDispose($hFmt)
+                    _GDIPlus_FontDispose($hFont)
+                Next
+                Finish("cale_" & $f & "_" & $iAlign & "_" & $iVert)
             Next
         Next
     Next
