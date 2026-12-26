@@ -58,6 +58,10 @@ adb shell input keyevent KEYCODE_BACK
 sleep 4
 verifier 5d-retour
 adb shell pidof $APP > /dev/null || panne "le bouton Retour a quitté le jeu"
+# Un seul Retour pendant le cours ne quitte pas.
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+adb shell pidof $APP > /dev/null || panne "un seul Retour a quitté le jeu"
 # Doigt posé sur la zone de jeu, puis écran complet.
 adb shell input swipe $((W * 6 / 10)) $((H * 4 / 10)) $((W * 6 / 10)) $((H * 4 / 10)) 900
 sleep 1

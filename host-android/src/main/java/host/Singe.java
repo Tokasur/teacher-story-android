@@ -2,8 +2,10 @@ package host;
 
 import android.graphics.Bitmap;
 import java.io.BufferedReader;
+import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.Random;
 import java.util.TreeMap;
@@ -19,7 +21,8 @@ import rt.Ui;
  * font une seconde de jeu.
  *
  * <p>Propriétés : jeu.graine ; jeu.images, nombre d'images avant l'arrêt ; jeu.fin, « coupure » pour s'arrêter net comme
- * un processus tué, « quitter » pour passer par la fermeture du jeu.
+ * un processus tué, « quitter » pour passer par la fermeture du jeu ; jeu.jours, décalage de la date ;
+ * jeu.photo, fichier où enregistrer la dernière image.
  */
 public final class Singe implements Consumer<Bitmap> {
     private final Random random = new Random(Long.getLong("jeu.graine", 1));
@@ -36,6 +39,7 @@ public final class Singe implements Consumer<Bitmap> {
     public Singe() {
         Bi.clock = () -> 1000 + n * 1000 / 60.0 + ++calls * 1e-4;
         Bi.srandom(Long.getLong("jeu.graine", 1));
+        Bi.dayShift = Integer.getInteger("jeu.jours", 0);
         Ui.host = new Ui.Host() {
             @Override public int[] cursor() { return cursor.clone(); }
 
@@ -50,6 +54,7 @@ public final class Singe implements Consumer<Bitmap> {
         n++;
         if (n % 10_000 == 0 || n == images) System.out.println(n + " images, " + memory() + ", écrans " + screens);
         if (n >= images) {
+            if (n == images) photo(b);
             if (cut) {
                 System.out.println("coupure nette ; dernières actions : " + trace);
                 Runtime.getRuntime().halt(0);
@@ -88,6 +93,16 @@ public final class Singe implements Consumer<Bitmap> {
         events.add(new int[] {x, y, 0, 0});
         trace.add(n + " " + t[0] + " " + key + (right ? " (droit) " : " ") + x + "," + y);
         if (trace.size() > 12) trace.poll();
+    }
+
+    private static void photo(Bitmap b) {
+        String file = System.getProperty("jeu.photo");
+        if (file == null) return;
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Tas de Java et mémoire résidente, qui compte aussi les images. */

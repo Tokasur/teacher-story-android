@@ -950,7 +950,14 @@ public final class Bi {
         return 1;
     }
 
-    static Calendar now() { return Calendar.getInstance(); }
+    /** Décalage de la date, en jours : un essai peut jouer à un autre moment de l'année. */
+    public static int dayShift;
+
+    static Calendar now() {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_YEAR, dayShift);
+        return c;
+    }
 
     private static String fmt(Calendar c) {
         return String.format("%04d/%02d/%02d %02d:%02d:%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1,

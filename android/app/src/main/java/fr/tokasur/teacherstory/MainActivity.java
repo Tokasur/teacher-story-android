@@ -6,14 +6,19 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 /** Seul écran de l'application : le jeu en paysage, en plein écran. */
 public final class MainActivity extends Activity {
+    private static final int LEAVE_MS = 2500;
+
     private boolean stopped;
+    private long lastBack = -LEAVE_MS;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -69,10 +74,22 @@ public final class MainActivity extends Activity {
         Game.pause(false);
     }
 
-    /** Le bouton Retour ferme la fenêtre ou l'écran ouvert dans le jeu ; sans rien à fermer, il quitte l'application. */
+    /** Le bouton Retour ferme la fenêtre ou l'écran ouvert dans le jeu ; sans rien à fermer, deux appuis quittent l'application. */
     private void back() {
         if (Game.crashed) finish();
-        else Touch.back(() -> runOnUiThread(() -> moveTaskToBack(true)));
+        else Touch.back(() -> runOnUiThread(this::leave));
+    }
+
+    /** Un geste de retour fait par erreur, le long du bord, ne doit pas fermer le jeu. */
+    private void leave() {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBack < LEAVE_MS) {
+            Journal.note("Quitté par le bouton Retour");
+            moveTaskToBack(true);
+            return;
+        }
+        lastBack = now;
+        Toast.makeText(this, "Encore une fois sur Retour pour quitter", Toast.LENGTH_SHORT).show();
     }
 
     /** Avant Android 13. */
