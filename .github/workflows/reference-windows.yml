@@ -9,7 +9,7 @@ on:
     paths: [ 'semantics/**', '.github/workflows/reference-windows.yml', 'upstream' ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   reference:
@@ -40,12 +40,21 @@ jobs:
           $p = Start-Process $a -ArgumentList "/ErrorStdOut", "run_all.au3" -WorkingDirectory upstream\tests -PassThru -WindowStyle Hidden
           if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host "tests : trop long" }
           if (Test-Path upstream\tests\last_results.txt) { Get-Content upstream\tests\last_results.txt -TotalCount 20 }
-      - uses: actions/upload-artifact@v4
+      # Les resultats vont sur la branche references-windows, relue par les
+      # comparaisons (runtime Java contre vrai AutoIt).
+      - name: Publier les references
         if: always()
-        with:
-          name: references
-          path: |
-            semantics/ref_*.txt
-            upstream/tests/last_results.txt
-            *.log
-          retention-days: 7
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/refs"
+          cp semantics/ref_*.txt "$RUNNER_TEMP/refs/" || true
+          cp upstream/tests/last_results.txt "$RUNNER_TEMP/refs/ref_tests.txt" || true
+          cat *.log > "$RUNNER_TEMP/refs/ref_log.txt" || true
+          cd "$RUNNER_TEMP/refs"
+          git init -q -b references-windows
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git config core.autocrlf false
+          git add -A
+          git commit -q -m "References Windows pour ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" references-windows
