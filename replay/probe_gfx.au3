@@ -345,6 +345,15 @@ Func Blurs()
         _GDIPlus_BitmapApplyEffectEx($g_hBmp, $hE)
         Finish("bord_" & $i)
     Next
+    ; Le meme bord a l'horizontale, dans une image basse puis haute.
+    For $i = 0 To 3
+        Begin($i < 2 ? 60 : 300, 300, 0)
+        $hB = _GDIPlus_BrushCreateSolid(0xFF000000)
+        _GDIPlus_GraphicsFillRect($g_hG, 0, 150, 300, 150, $hB)
+        $hE = _GDIPlus_EffectCreateBlur(Mod($i, 2) ? 38.4 : 8, False)
+        _GDIPlus_BitmapApplyEffectEx($g_hBmp, $hE)
+        Finish("bord_bas_" & $i)
+    Next
 EndFunc
 
 ; Melanges : fond opaque de gris x, dessus une couleur d'alpha y. 0 et 1 : pinceau ; 2 et 3 : image ARGB ; 4 et 5 : image PARGB.

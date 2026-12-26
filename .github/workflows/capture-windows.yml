@@ -64,3 +64,33 @@ jobs:
           git add -A
           git commit -q -m "Captures Windows pour ${GITHUB_SHA}"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" captures-windows
+
+  # Les memes dessins elementaires sur un Windows plus ancien : GDI+ n'y donne pas toujours la meme image.
+  dessins-2022:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Installer AutoIt
+        shell: pwsh
+        run: choco install autoit -y --no-progress
+      - name: Dessins elementaires
+        shell: pwsh
+        run: |
+          $a = (Get-ChildItem "C:\Program Files (x86)\AutoIt3" -Filter AutoIt3_x64.exe | Select-Object -First 1).FullName
+          $p = Start-Process $a -ArgumentList "/ErrorStdOut", "probe_gfx.au3" -WorkingDirectory replay -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host "dessins : trop long" }
+          (Get-Item C:\Windows\System32\gdiplus.dll).VersionInfo.FileVersion | Out-File -Encoding ascii replay\out_gfx\version.txt
+      - name: Publier
+        shell: bash
+        run: |
+          cd replay/out_gfx
+          git init -q -b captures-windows-2022
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git config core.autocrlf false
+          git add -A
+          git commit -q -m "Dessins sur Windows Server 2022 pour ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" captures-windows-2022
