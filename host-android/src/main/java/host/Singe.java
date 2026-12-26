@@ -91,6 +91,8 @@ public final class Singe implements Consumer<Bitmap> {
             x = Integer.parseInt(p[0]);
             y = Integer.parseInt(p[1]);
             key = p[2];
+            // Changer de langue réécrit tous les textes dans la base : de temps en temps suffit.
+            if (key.startsWith("panel.language") && random.nextInt(10) > 0) return;
         }
         boolean right = random.nextInt(12) == 0;
         events.add(new int[] {x, y, 0, 0});

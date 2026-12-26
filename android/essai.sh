@@ -41,7 +41,13 @@ verifier 5-cours
 adb shell dumpsys meminfo $APP | head -60 > essai/memoire.txt
 
 # Son : les lecteurs ouverts par l'application et leur état.
-adb shell dumpsys audio | grep "u/pid:.*/$(adb shell pidof $APP | tr -d '\r')" > essai/son.txt
+# Android, lent dans l'émulateur, répond parfois trop tard : trois essais.
+for _ in 1 2 3; do
+    adb shell dumpsys audio > essai/son-complet.txt
+    grep "u/pid:.*/$(adb shell pidof $APP | tr -d '\r')" essai/son-complet.txt > essai/son.txt
+    grep -q "MediaPlayer.*state:started" essai/son.txt && break
+    sleep 5
+done
 grep -q "MediaPlayer.*state:started" essai/son.txt || panne "la musique ne joue pas"
 
 # Écran agrandi : passer le tutoriel, ouvrir le classement par son rond, le faire défiler, revenir par le bouton Retour.
