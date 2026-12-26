@@ -5,7 +5,7 @@ Usage : patch.py <upstream> <destination>
 
 La copie est la meme pour le vrai AutoIt (Windows) et pour le Java traduit :
 - l'horloge des minuteurs avance d'un pas fixe par image (Replay_Clock) ;
-- la date et l'heure sont fixes, le tirage aleatoire part d'une graine fixe ;
+- la date, l'heure et la langue sont fixes, le tirage aleatoire part d'une graine fixe ;
 - la souris suit le scenario (scenario.au3) ;
 - des images et l'etat du jeu sont enregistres aux moments choisis.
 Rien d'autre n'est change : un ecart entre les deux versions vient du portage.
@@ -46,6 +46,7 @@ def patch_code(s):
     s = re.sub(r'\bTimerDiff\s*\(', 'Replay_TimerDiff(', s)
     s = re.sub(r'\bGUIGetCursorInfo\s*\([^()]*(\[[^\]]*\])?[^()]*\)', 'Replay_Cursor()', s)
     s = re.sub(r'\b_NowCalc\s*\(\s*\)', '"2026/12/15 10:30:25"', s)
+    s = re.sub(r'@OSLang\b', '"040C"', s, flags=re.I)
     s = re.sub(r'@(YEAR|MON|MDAY|HOUR|MIN|SEC|MSEC)\b', lambda m: DATE[m.group(1).upper()], s, flags=re.I)
     return s
 

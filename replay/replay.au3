@@ -9,6 +9,7 @@ Global $g_iReplayFrame = 0
 Global $g_iReplayMouseX = 5
 Global $g_iReplayMouseY = 5
 Global $g_iReplayMouseDown = 0
+Global $g_iReplayClickEnd = 0
 Global $g_sReplayOut = ""
 
 Func Replay_Start()
@@ -35,6 +36,7 @@ EndFunc
 Func Replay_BeforeFrame()
     $g_fReplayClock += $REPLAY_FRAME_MS
     $g_iReplayFrame += 1
+    If $g_iReplayFrame = $g_iReplayClickEnd Then $g_iReplayMouseDown = 0
     Local $aSteps = StringSplit($REPLAY_SCENARIO, "|", 2)
     For $i = 0 To UBound($aSteps) - 1
         Local $aStep = StringSplit(StringStripWS($aSteps[$i], 3), " ", 2)
@@ -48,6 +50,11 @@ Func Replay_BeforeFrame()
                 $g_iReplayMouseDown = 1
             Case "up"
                 $g_iReplayMouseDown = 0
+            Case "click"
+                $g_iReplayMouseX = Int($aStep[2])
+                $g_iReplayMouseY = Int($aStep[3])
+                $g_iReplayMouseDown = 1
+                $g_iReplayClickEnd = $g_iReplayFrame + 3
             Case "call"
                 If UBound($aStep) = 3 Then
                     Call($aStep[2])
