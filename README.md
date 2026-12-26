@@ -9,7 +9,12 @@ main ni versionné. Une correction se fait dans le traducteur ou dans le runtime
 
 - `translator/` : traducteur AutoIt vers Java
 - `runtime/` : comportement d'AutoIt et de Windows, réécrit pour Java et Android
+- `android-gfx/` : le dessin de Windows (GDI+) refait avec les outils graphiques d'Android
+- `android/` : l'application ; `prepare.py` traduit le jeu et prépare ses fichiers avant l'assemblage
+- `host/` et `host-android/` : lancement sur PC, sans dessin ou avec le vrai moteur graphique d'Android
+- `replay/` : même partie jouée sur Windows et en Java, puis comparée image par image
 - `semantics/` : sondes comparées avec le vrai AutoIt
+- `ECARTS.md` : différences voulues avec le jeu d'origine
 - `upstream/` : code d'origine, à une version fixe
 
 ## Licence

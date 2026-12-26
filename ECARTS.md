@@ -8,6 +8,10 @@ Tout le reste doit être identique à la version de TommyDDR. Chaque différence
 | Police Arial | Arial de Windows | Liberation Sans, aux mêmes positions et mêmes largeurs qu'Arial | Arial n'est pas libre ; Liberation Sans l'est (OFL 1.1) |
 | Coordonnées des formes | bords exacts comptés à gauche et en haut par GDI+ | même résultat, obtenu par un décalage de 1/64 de pixel | Android compte ces bords à droite et en bas |
 
+Écart non voulu, mesuré sur 51 images de la partie rejouée : 83 % des pixels sont strictement identiques à Windows et
+98,9 % le sont à 3 niveaux près sur 255 (dans la vue de jeu : 39 % et 96,7 %). L'écart le plus courant est de 1 niveau ;
+il vient probablement de l'arrondi des mélanges de transparence, différent entre GDI+ et Android.
+
 ## Provisoire (application d'essai de l'étape 0)
 
 - pas encore de son ;
