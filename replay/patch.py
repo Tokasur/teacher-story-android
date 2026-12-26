@@ -11,7 +11,8 @@ La copie est la meme pour le vrai AutoIt (Windows) et pour le Java traduit :
 - chaque tirage est note, pour trouver ou deux parties divergent ;
 - la souris suit le scenario (scenario.au3) ;
 - des images et l'etat du jeu sont enregistres aux moments choisis ;
-- le rapport de bug et le zoom de la fenetre, sans effet sur Android (ECARTS.md), n'en ont pas non plus ici.
+- le rapport de bug et le zoom de la fenetre, sans effet sur Android (ECARTS.md), n'en ont pas non plus ici ;
+- le bouton de la souris lu comme une touche suit la meme souris.
 Rien d'autre n'est change : un ecart entre les deux versions vient du portage.
 """
 import os
@@ -23,7 +24,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 DATE = {'YEAR': '"2026"', 'MON': '"12"', 'MDAY': '"15"', 'HOUR': '"10"', 'MIN': '"30"', 'SEC': '"25"', 'MSEC': '"500"'}
 
-INERT = {'BugReportUi.au3': 'Func BugReportUi_Open()', 'WindowZoom.au3': 'Func WindowZoom_SetZoom($iZoom)'}
+# Reponse donnee des l'entree de quelques fonctions.
+ANSWERS = [
+    ('BugReportUi.au3', 'Func BugReportUi_Open()', 'If True Then Return False'),
+    ('WindowZoom.au3', 'Func WindowZoom_SetZoom($iZoom)', 'If True Then Return False'),
+    ('WindowZoom.au3', 'Func WindowZoom_IsAvailable()', 'If True Then Return False'),
+    ('main.au3', 'Func Input_IsKeyDown($iVirtualKey)', 'If $iVirtualKey = 1 Then Return ($g_iReplayMouseDown <> 0)'),
+]
 
 
 def split_code(line):
@@ -119,8 +126,9 @@ def main():
             names += global_names(text)
             text = nl.join(''.join(trace_draws(patch_code(t), '%s:%d' % (f, n)) if code else t for code, t in split_code(l))
                            for n, l in enumerate(text.split(nl), 1))
-            if f in INERT:
-                text = replace_once(text, INERT[f] + nl, INERT[f] + nl + '    If True Then Return False' + nl)
+            for name, func, answer in ANSWERS:
+                if name == f:
+                    text = replace_once(text, func + nl, func + nl + '    ' + answer + nl)
             if f == 'main.au3':
                 m = '$g_tScene = Scene_CreateState()' + nl
                 text = replace_once(text, nl + m, nl + 'Replay_Start()' + nl + m)
