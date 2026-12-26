@@ -23,8 +23,9 @@ android {
         applicationId = 'fr.tokasur.teacherstory.essai'
         minSdk = 26
         targetSdk = 36
-        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
-        versionName = "essai ${versionCode}"
+        // Minutes depuis 1970 : un APK plus récent remplace toujours l'ancien, qu'il vienne de GitHub ou d'un PC.
+        versionCode = (System.currentTimeMillis().intdiv(60000L)) as int
+        versionName = new File(depot, '.github/demandes/apk.txt').getText('UTF-8').split(':')[0].trim()
     }
 
     signingConfigs {
