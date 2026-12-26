@@ -11,6 +11,7 @@ Tout le reste doit être identique à la version de TommyDDR. Chaque différence
 | Coordonnées des formes | bords exacts comptés à gauche et en haut par GDI+ | même résultat, obtenu par un décalage de 1/64 de pixel | Android compte ces bords à droite et en bas |
 | Écran | fenêtre de PC ; le bouton « Zoom » grossit la fenêtre par 2 ou 3 | écran agrandi : la zone de jeu sur toute la hauteur, et à côté la colonne de gauche et les boutons du jeu, découpés dans la même image ; écran complet : la page du PC, à grossir avec deux doigts ; « Zoom » passe à l'écran agrandi | la zone de jeu serait minuscule sur un téléphone |
 | Souris | clic, clic droit, molette, touche Retour arrière | toucher, doigt posé, glissement, bouton Retour d'Android (deux appuis pour quitter) | pas de souris ni de clavier |
+| Changer de chapeau | touche C | toucher le chapeau dans « Chez soi » ; les deux textes qui parlent de la touche C le disent | pas de clavier |
 | Son | musiques et effets joués par Windows | mêmes fichiers, volumes, décalages et balance ; l'application se tait quand on la quitte ou qu'une autre application joue du son | Windows et Android n'ont pas les mêmes lecteurs |
 
 Écart non voulu, mesuré sur 51 images de la partie rejouée : 83,4 % des pixels sont strictement identiques à Windows et

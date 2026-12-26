@@ -62,3 +62,37 @@ EndFunc
 Func EcranAndroid_Back()
     Return ScreenNav_HandleBack()
 EndFunc
+
+; « Chez soi » : toucher un chapeau débloqué le met, toucher le chapeau porté l'enlève. Pas de touche C sur un téléphone :
+; ceci la presse autant de fois qu'il faut. Vrai si un chapeau débloqué était sous le doigt.
+Func EcranAndroid_Hat()
+    Local $iSlot = $g_iChezSoiHoveredIconSlot + 1
+    If $g_iChezSoiHoveredIconBlock <> $CHEZ_SOI_ICON_BLOCK_HATS Or Not Hats_IsIconUnlocked($iSlot) Then Return False
+    Local $sHat = "", $sPlace = ""
+    If $iSlot <= UBound($g_aHatKeys) Then
+        $sHat = $g_aHatKeys[$iSlot - 1]
+    Else
+        XmasHats_GetSlotDef($iSlot, $sHat, $sPlace)
+    EndIf
+    If $g_sSelectedHat == $sHat Then $sHat = ""
+    For $i = 0 To UBound(Hats_GetUnlockedKeys())
+        If $g_sSelectedHat == $sHat Then ExitLoop
+        Hats_OnCycleKey()
+    Next
+    Return True
+EndFunc
+
+; Les deux textes du jeu qui parlent de la touche C.
+Func EcranAndroid_Texts()
+    Switch L10n_Locale()
+        Case "en"
+            $g_mL10nUi["Tuto_Hat2"] = "**You can switch hats by tapping one on the Home page**."
+            $g_mL10nUi["ChezSoi_HatWearHint"] = "Tap it to put it on or take it off."
+        Case "es"
+            $g_mL10nUi["Tuto_Hat2"] = "Puedes cambiar de sombrero tocando uno en la página Mi casa."
+            $g_mL10nUi["ChezSoi_HatWearHint"] = "Tócalo para ponértelo o quitártelo."
+        Case Else
+            $g_mL10nUi["Tuto_Hat2"] = "**Vous pouvez en changer en touchant un chapeau dans la page Chez soi**."
+            $g_mL10nUi["ChezSoi_HatWearHint"] = "Touchez-le pour le porter ou l'enlever."
+    EndSwitch
+EndFunc

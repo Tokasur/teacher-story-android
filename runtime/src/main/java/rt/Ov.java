@@ -49,4 +49,19 @@ public final class Ov {
         }
         return Rt.call("WindowZoom_Init");
     }
+
+    /** Pas de touche C sur un téléphone : dans « Chez soi », toucher un chapeau le met ou l'enlève. */
+    public static Object chezsoi_handleclick(Object x, Object y) {
+        if (Ui.host != null && Rt.t(Rt.call("EcranAndroid_Hat"))) return Rt.b(1);
+        return Rt.call("ChezSoi_HandleClick", x, y);
+    }
+
+    /** Les textes qui parlent de la touche C disent où toucher. */
+    public static Object l10n_init(Object locale) {
+        Object loaded = Rt.call("L10n_Init", locale);
+        if (Ui.host != null) Rt.call("EcranAndroid_Texts");
+        Rt.err = 0;
+        Rt.ext = 0;
+        return loaded;
+    }
 }
