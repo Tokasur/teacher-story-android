@@ -16,13 +16,17 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import rt.Boot;
 import rt.Fs;
 import rt.Gdip;
 import rt.JdbcSqlite;
 import rt.Mac;
+import rt.Rt;
 import rt.Sql;
 import rt.Txt;
 import rt.Ui;
@@ -37,6 +41,8 @@ final class Game {
 
     private static boolean started;
     private static boolean paused;
+    private static boolean closing;
+    private static final CountDownLatch CLOSED = new CountDownLatch(1);
     private static final Object LOCK = new Object();
 
     /** Texte à montrer à la place du jeu (préparation, erreur), ou null. */
@@ -58,6 +64,30 @@ final class Game {
         }
     }
 
+    /**
+     * Quitter l'application ferme le jeu comme la croix de sa fenêtre sur Windows : il termine l'action en cours et
+     * enregistre tout. Android peut en effet couper une application quittée à tout moment, sans prévenir.
+     * Rend la main quand la partie est enregistrée, ou au bout de quelques secondes.
+     */
+    static void close() {
+        synchronized (LOCK) {
+            closing = true;
+            LOCK.notifyAll();
+        }
+        try {
+            if (!crashed && !CLOSED.await(5, TimeUnit.SECONDS)) Log.w(TAG, "Fermeture trop longue");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Vrai si le jeu est fermé, ou va l'être : il faut un nouveau processus pour rejouer. */
+    static boolean closed() {
+        synchronized (LOCK) {
+            return closing;
+        }
+    }
+
     private static void run(Context c) {
         try {
             File root = new File(c.getFilesDir(), "jeu");
@@ -75,12 +105,15 @@ final class Game {
                 @Override public void resized(int w, int h) { Gdip.resizeWindow(w, h); }
             };
             Gdip.onScreen = Game::shown;
+            Boot.exit = code -> Log.i(TAG, "Jeu fermé, partie enregistrée");
             gen.jeu.Start.main(new String[0]);
+            CLOSED.countDown();
         } catch (Throwable e) {
             Log.e(TAG, "Le jeu s'est arrêté", e);
             StringWriter s = new StringWriter();
             e.printStackTrace(new PrintWriter(s));
             crashed = true;
+            CLOSED.countDown();
             message = "Le jeu s'est arrêté. Touche l'écran pour envoyer le détail.\n\n" + s;
             refresh();
         }
@@ -146,12 +179,13 @@ final class Game {
         last = now;
         Touch.step();
         waitWhilePaused();
+        if (closed()) Rt.call("Game_Stop");
     }
 
     private static void waitWhilePaused() {
         synchronized (LOCK) {
             if (!paused) return;
-            while (paused) {
+            while (paused && !closing) {
                 try {
                     LOCK.wait();
                 } catch (InterruptedException e) {

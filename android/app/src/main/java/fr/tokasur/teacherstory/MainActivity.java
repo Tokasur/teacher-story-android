@@ -1,13 +1,18 @@
 package fr.tokasur.teacherstory;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
 /** Seul écran de l'application : le jeu en paysage, en plein écran. */
 public final class MainActivity extends Activity {
+    private boolean stopped;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Window w = getWindow();
@@ -28,6 +33,26 @@ public final class MainActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        stopped = false;
+        // Revenu avant la fin du processus précédent : le jeu repart de la partie enregistrée.
+        if (Game.closed()) {
+            startActivity(Intent.makeRestartActivityTask(getComponentName()));
+            Runtime.getRuntime().exit(0);
+        }
+    }
+
+    @Override protected void onStop() {
+        stopped = true;
+        Game.close();
+        super.onStop();
+        // Android note d'abord l'arrêt de l'écran, puis le processus se termine : le prochain lancement est neuf.
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (stopped) Runtime.getRuntime().exit(0);
+        }, 500);
     }
 
     @Override protected void onResume() {

@@ -13,4 +13,20 @@ public final class Ov {
         Rt.ext = 0;
         return Rt.b(0);
     }
+
+    /**
+     * Le jeu n'enregistre la fiche de James qu'à quelques moments et à la fermeture de la fenêtre. Android peut couper
+     * l'application avant : il reste une classe sans James, et le jeu plante au chargement suivant. Ici, une sauvegarde
+     * sans James reçoit tout de suite sa fiche de départ, puis elle est relue si une classe l'attendait.
+     */
+    public static Object save_loadgame() {
+        Object loaded = Rt.call("Save_LoadGame");
+        if (!Rt.t(loaded) && !Rt.t(Rt.call("Save_LoadTeacherState"))) {
+            Rt.call("Save_SaveTeacherState");
+            if (Rt.t(Rt.call("Save_LoadClassroomState"))) loaded = Rt.call("Save_LoadGame");
+        }
+        Rt.err = 0;
+        Rt.ext = 0;
+        return loaded;
+    }
 }

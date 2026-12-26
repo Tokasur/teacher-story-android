@@ -7,7 +7,7 @@ mkdir -p essai
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
-sleep 45
+sleep 30
 adb exec-out screencap -p > essai/1-demarrage.png
 read -r W H < <(python3 -c "
 import struct
@@ -24,7 +24,43 @@ for i in 2 3 4 5; do
     sleep 15
     adb exec-out screencap -p > essai/$i.png
 done
+
+panne() { echo "ECHEC : $1"; ECHECS=1; }
+verifier() { # nom : le jeu doit tourner sans avoir signalé d'arrêt
+    adb exec-out screencap -p > "essai/$1.png"
+    adb shell pidof $APP > /dev/null || panne "$1 : le jeu ne tourne plus"
+    adb logcat -d | grep -q "Le jeu s'est arrêté" && panne "$1 : le jeu a signalé une erreur"
+}
+ECHECS=0
+verifier 5-cours
 adb shell dumpsys meminfo $APP | head -60 > essai/memoire.txt
+
+# Quitter puis relancer : la partie doit être enregistrée et reprise.
+adb shell input keyevent KEYCODE_HOME
+sleep 6
+adb shell pidof $APP > /dev/null && panne "le jeu tourne encore après avoir quitté"
+adb logcat -d | grep -q "Jeu fermé, partie enregistrée" || panne "partie non enregistrée en quittant"
+adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+sleep 20
+verifier 6-reprise
+
+# Retour immédiat dans l'application.
+adb shell input keyevent KEYCODE_HOME
+adb shell am start -n $APP/fr.tokasur.teacherstory.MainActivity
+sleep 20
+verifier 7-retour-immediat
+
+# Coupure brutale pendant le tout premier cours d'une partie neuve.
+adb shell pm clear $APP
+adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+sleep 25
+adb shell input tap "$X" "$Y"
+sleep 10
+adb shell am force-stop $APP
+adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+sleep 20
+verifier 8-apres-coupure
+
 adb logcat -d > essai/journal.txt
 grep -E "TeacherStory|AndroidRuntime|System.err" essai/journal.txt | tail -60
-adb shell pidof $APP || { echo "Le jeu s'est arrêté"; exit 1; }
+exit $ECHECS
