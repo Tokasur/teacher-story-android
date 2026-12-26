@@ -64,7 +64,7 @@ EndFunc
 Func Replay_AfterFrame()
     If StringInStr($REPLAY_SHOTS, " " & $g_iReplayFrame & " ") = 0 Then Return
     Local $sName = StringFormat("%05d", $g_iReplayFrame)
-    _GDIPlus_GraphicsFlush($g_tEngine[$ENGINE_LOGICAL_GFX])
+    DllCall($__g_hGDIPDll, "int", "GdipFlush", "handle", $g_tEngine[$ENGINE_LOGICAL_GFX], "int", 1)
     BugReportCapture_SavePng($g_tEngine[$ENGINE_LOGICAL_BITMAP], $g_sReplayOut & "\" & $sName & ".png")
     Replay_DumpArray($sName, "engine", $g_tEngine)
     Replay_DumpArray($sName, "scene", $g_tScene)
