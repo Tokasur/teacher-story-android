@@ -461,7 +461,8 @@ Func FontMetrics()
             $sOut &= $iBold & " " & $iPx & " " & $iBase
             For $i = 0 To 223
                 Local $iA = DllStructGetData($tW, 1, 3 * $i + 1)
-                $sOut &= " " & $iA & " " & ($iA + DllStructGetData($tW, 1, 3 * $i + 2) + DllStructGetData($tW, 1, 3 * $i + 3))
+                Local $iB = DllStructGetData($tW, 1, 3 * $i + 2)
+                $sOut &= " " & $iA & " " & ($iA + $iB + DllStructGetData($tW, 1, 3 * $i + 3)) & " " & $iB
             Next
             $sOut &= @LF
             _WinAPI_SelectObject($hDC, $hOld)
