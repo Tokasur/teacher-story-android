@@ -1,0 +1,7 @@
+generated/
+build/
+.gradle/
+local.properties
+__pycache__/
+*.class
+out_*.txt
