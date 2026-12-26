@@ -10,6 +10,11 @@ adb logcat -c
 adb shell settings put secure immersive_mode_confirmations confirmed
 # Sans les fenêtres « ne répond pas » : celle de l'accueil d'Android, lent dans l'émulateur, recevait aussi ce toucher.
 adb shell settings put global hide_error_dialogs 1
+# Taille d'écran et trou de caméra du Pixel 9 (celui du Pixel 6, au même endroit).
+adb shell wm size 1080x2424
+adb shell cmd overlay list | grep -i "emulation" > essai/decoupes.txt
+adb shell cmd overlay enable com.android.internal.emulation.pixel_6
+sleep 5
 adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
 sleep 30
 adb exec-out screencap -p > essai/1-demarrage.png
@@ -74,7 +79,7 @@ adb shell pidof $APP > /dev/null || panne "un seul Retour a quitté le jeu"
 adb shell input swipe $((W * 6 / 10)) $((H * 4 / 10)) $((W * 6 / 10)) $((H * 4 / 10)) 900
 sleep 1
 verifier 5e-doigt-pose
-adb shell input tap $((W * 17 / 100)) $((H * 94 / 100))
+adb shell input tap $((W * 17 / 100)) $((H / 2))
 sleep 2
 verifier 5f-complet
 

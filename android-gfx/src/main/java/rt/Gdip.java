@@ -1599,8 +1599,16 @@ public final class Gdip {
             return zero();
         });
         dll("GdipResetTextureTransform", a -> texture(a[0], m -> m.reset()));
-        dll("GdipTranslateTextureTransform", a -> texture(a[0], m -> m.preTranslate((float) Rt.d(a[1]), (float) Rt.d(a[2]))));
-        dll("GdipScaleTextureTransform", a -> texture(a[0], m -> m.preScale((float) Rt.d(a[1]), (float) Rt.d(a[2]))));
+        dll("GdipTranslateTextureTransform", a -> texture(a[0], m -> {
+            float x = (float) Rt.d(a[1]), y = (float) Rt.d(a[2]);
+            if (Rt.i(a[3]) == APPEND) m.postTranslate(x, y);
+            else m.preTranslate(x, y);
+        }));
+        dll("GdipScaleTextureTransform", a -> texture(a[0], m -> {
+            float x = (float) Rt.d(a[1]), y = (float) Rt.d(a[2]);
+            if (Rt.i(a[3]) == APPEND) m.postScale(x, y);
+            else m.preScale(x, y);
+        }));
         dll("FillRect", a -> {
             Img i = ((Dc) a[0]).sel;
             Object t = a[1];
@@ -1612,6 +1620,9 @@ public final class Gdip {
         });
         Txt.install();
     }
+
+    /** Ordre des transformations : la nouvelle après les précédentes. */
+    private static final int APPEND = 1;
 
     private interface MatrixOp {
         void on(Matrix m);

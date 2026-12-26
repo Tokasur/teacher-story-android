@@ -21,7 +21,8 @@ final class Ttf {
     boolean hinted;
 
     private ByteBuffer b;
-    private int em;
+    /** Unités de dessin par corps. */
+    int em;
     private int cmap;
     private int loca;
     private int glyf;

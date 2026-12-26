@@ -17,6 +17,12 @@ final class Stage {
     /** Bande minimale à côté de la zone de jeu, et colonne des ronds du menu, en parts de la hauteur de l'écran. */
     private static final float MIN_STRIP = 0.22f;
     private static final float ICONS = 0.11f;
+    /** Au-delà de cette part de la hauteur, la caméra est une encoche. */
+    private static final float TALL = 0.25f;
+    /** Au-delà de cet écart au milieu, en part de la hauteur, la caméra est dans un coin. */
+    private static final float CORNER = 0.15f;
+    private static final String SEND = "Envoyer";
+    private static final String WHOLE = "Écran complet";
     private static final float MAX_ZOOM = 4;
     private static final int BUTTON = 0xFF0B4F5E;
     private static final int LIGHT = 0xFFE0E0E0;
@@ -124,9 +130,18 @@ final class Stage {
         float strip = w - gw, gx = right ? 0 : strip, sx = right ? gw : 0;
         part(c, view, new RectF(gx, (h - gh) / 2, gx + gw, (h + gh) / 2), null);
 
-        // Les ronds du menu contre le bord, deux au-dessus de la caméra et deux au-dessous.
-        float iw = Math.max(camera.width(), ICONS * h), ix = right ? w - iw : 0;
-        float up = camera.isEmpty() ? h / 2f : camera.top, low = camera.isEmpty() ? h / 2f : camera.bottom;
+        // À hauteur de la caméra, une rangée de boutons à côté d'elle ; au-dessus et au-dessous, toute la largeur sert.
+        // Une encoche trop haute pour cela, ou une caméra dans un coin, garde sa largeur pour elle sur toute la hauteur.
+        float bh = 38 * dp, iw = ICONS * h, up = (h - bh) / 2 - m, low = (h + bh) / 2 + m, beside = iw;
+        if (camera.height() > h * TALL || !camera.isEmpty() && Math.abs(camera.exactCenterY() - h / 2f) > h * CORNER) iw = beside = Math.max(iw, camera.width());
+        else if (!camera.isEmpty()) {
+            up = Math.min(camera.top, camera.exactCenterY() - bh / 2 - m);
+            low = Math.max(camera.bottom, camera.exactCenterY() + bh / 2 + m);
+            beside = Math.max(iw, camera.width());
+        }
+
+        // Les ronds du menu contre le bord, deux au-dessus et deux au-dessous.
+        float ix = right ? w - iw : 0;
         for (int i = 0; i < 4; i++) {
             float sh = i < 2 ? up / 2 : (h - low) / 2, sy = i < 2 ? i * sh : low + (i - 2) * sh;
             Rect icon = z.icon(i);
@@ -135,41 +150,46 @@ final class Stage {
             part(c, icon, new RectF(cx - hw, cy - hh, cx + hw, cy + hh), new RectF(ix, sy, ix + iw, sy + sh));
         }
 
-        float px = right ? sx + m : iw + m, pw = strip - iw - 2 * m, y = h - m;
-        float bh = 38 * dp;
-        boolean narrow = pw < 130 * dp;
-        float half = narrow ? pw : (pw - m) / 2;
-        button("Envoyer", px, y - bh, half, bh, Action.SEND);
-        if (narrow) y -= bh + m;
-        button("Écran complet", px + pw - half, y - bh, half, bh, Action.WHOLE);
-        y -= bh + m;
-        if (narrow) return;
-        text.setTextSize(10 * dp);
-        text.setColor(BUTTON);
-        c.drawText(Game.meter.now().replace("\n", ", "), px, y - text.descent(), text);
-        text.setColor(LIGHT);
-        y -= text.getFontSpacing() + m;
+        // Les boutons de l'application, larges selon leur texte.
+        float bx = right ? sx + m : beside + m, bw = strip - beside - 3 * m, by = (up + low - bh) / 2;
+        text.setTextSize(12 * dp);
+        float send = text.measureText(SEND) + 2 * m, whole = text.measureText(WHOLE) + 2 * m;
+        send = bw * send / (send + whole);
+        button(SEND, bx, by, send, bh, Action.SEND);
+        button(WHOLE, bx + send + m, by, bw - send, bh, Action.WHOLE);
 
-        // Musique, Sons, Aide.
+        // Musique, Sons et Aide au-dessus d'eux.
+        float px = right ? sx + m : iw + m / 2, pw = strip - iw - 1.5f * m;
         int sum = 0, high = 0;
         for (int i = 0; i < 3; i++) {
             sum += z.button(i).width();
             high = Math.max(high, z.button(i).height());
         }
+        float top = up;
         if (sum > 0) {
-            float k = Math.min((pw - 2 * m) / sum, bh / high), bx = px;
+            float k = Math.min((pw - 2 * m) / sum, bh / high), x = px + (pw - 2 * m - sum * k) / 2;
+            top -= high * k + 2 * m;
             for (int i = 0; i < 3; i++) {
                 Rect b = z.button(i);
-                float bw = b.width() * k, top = y - (high + b.height()) * k / 2;
-                part(c, b, new RectF(bx, top, bx + bw, top + b.height() * k), new RectF(bx - m / 2, y - high * k - m, bx + bw + m / 2, y + m));
-                bx += bw + m;
+                float ww = b.width() * k, y = top + m + (high - b.height()) * k / 2;
+                part(c, b, new RectF(x, y, x + ww, y + b.height() * k), new RectF(x - m / 2, top, x + ww + m / 2, up));
+                x += ww + m;
             }
-            y -= high * k + m;
         }
-        Rect column = z.column();
-        float k = Math.min(pw / column.width(), y / column.height());
-        float cx = px + (pw - column.width() * k) / 2;
-        part(c, column, new RectF(cx, 0, cx + column.width() * k, column.height() * k), null);
+
+        // Le niveau et les objectifs en haut, la classe et les notes en bas, à la même échelle.
+        Rect goals = z.goals(), pupils = z.pupils();
+        text.setTextSize(10 * dp);
+        float line = text.getFontSpacing() + m / 2;
+        if (goals.isEmpty()) return;
+        float k = Math.min(pw / goals.width(), top / goals.height());
+        if (!pupils.isEmpty()) k = Math.min(k, (h - low - line) / pupils.height());
+        float cx = px + (pw - goals.width() * k) / 2;
+        part(c, goals, new RectF(cx, 0, cx + goals.width() * k, goals.height() * k), null);
+        part(c, pupils, new RectF(cx, low, cx + pupils.width() * k, low + pupils.height() * k), null);
+        text.setColor(BUTTON);
+        c.drawText(Game.meter.now().replace("\n", ", "), px, h - m / 2 - text.descent(), text);
+        text.setColor(LIGHT);
     }
 
     private void drawWhole(Canvas c, Game.Frame f, int w, int h) {
@@ -185,7 +205,7 @@ final class Stage {
 
         // Dans la bande libre s'il y en a une, sinon par-dessus le coin.
         float m = 6 * dp, wide = Math.max(band - 2 * m, 64 * dp), high = 38 * dp, by = h - m - high;
-        button("Envoyer", m, by, wide, high, Action.SEND);
+        button(SEND, m, by, wide, high, Action.SEND);
         if (f.zones.game) button("Agrandir", m, by -= high + m, wide, high, Action.ENLARGE);
         if (zoom > 1) return;
         text.setTextSize(10 * dp);

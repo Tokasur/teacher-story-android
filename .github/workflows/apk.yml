@@ -1,10 +1,11 @@
 name: APK d'essai
 
 # Traduit le jeu, assemble l'application Android et la lance dans un émulateur.
+# Seulement sur demande, pour ménager le quota GitHub : changer .github/demandes/apk.txt.
 on:
   workflow_dispatch:
   push:
-    paths: [ 'android/**', 'android-gfx/**', 'runtime/**', 'translator/**', 'upstream', '.github/workflows/apk.yml' ]
+    paths: [ '.github/demandes/apk.txt' ]
 
 permissions:
   contents: read

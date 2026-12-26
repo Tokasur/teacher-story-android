@@ -249,10 +249,16 @@ public final class Txt {
     private static float width(Font f, Format k, String s) {
         if (s.isEmpty()) return 0;
         design(f);
-        return M.measureText(s) / BIG * f.px * (k.typo ? 1 : TRACKING);
+        if (k.typo) return M.measureText(s) / BIG * f.px;
+        // L'espacement s'ajoute lettre par lettre, arrondi à l'unité de la police : sans cela, « chapeau » gagne un pixel.
+        float[] each = new float[s.length()];
+        M.getTextWidths(s, each);
+        long units = 0;
+        for (float w : each) units += Math.round(w / BIG * f.m.em * TRACKING);
+        return units / (float) f.m.em * f.px;
     }
 
-    private static final float TRACKING = 1.03f;
+    private static final double TRACKING = 1.03;
     private static final float BIG = 2048;
 
     private static void design(Font f) {

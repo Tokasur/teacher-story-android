@@ -3,14 +3,17 @@
 ; Ce que l'application Android demande au jeu entre deux images. Traduit avec lui (--avec), pour lire ses variables et
 ; appeler ses fonctions par leur nom. Ne change aucune règle.
 
-; Marge gardée autour de la colonne de gauche et des ronds du menu.
-Global Const $ECRAN_COLUMN_PAD = 8
+; Marge gardée autour des deux blocs de la colonne de gauche et des ronds du menu.
+Global Const $ECRAN_COLUMN_PAD = 3
 Global Const $ECRAN_ICON_PAD = 3
-Global Const $ECRAN_ZONES = 9
+; Vide laissé par le jeu entre les objectifs et le nom de la classe.
+Global Const $ECRAN_CLASS_GAP = 17
+Global Const $ECRAN_ZONES = 10
 
 ; Où sont dessinées les parties que l'écran agrandi montre séparément.
 ; [0] : 1 si l'image montre la zone de jeu ; [1] : 1 si la page affichée défile en hauteur ; puis x, y, largeur, hauteur
-; de : zone de jeu, colonne de gauche, Jouer, Chez soi, Classement, Forums, Musique, Sons, Aide.
+; de : zone de jeu, haut de la colonne de gauche (niveau, objectifs), bas de la colonne (classe et notes), Jouer, Chez soi,
+; Classement, Forums, Musique, Sons, Aide.
 Func EcranAndroid_Zones()
     Local $aZones[2 + 4 * $ECRAN_ZONES]
     ; Pendant le chargement, rien n'est encore en place.
@@ -20,16 +23,27 @@ Func EcranAndroid_Zones()
     If WindowZoom_GetZoom() <> 1 Or ViewScroll_IsScrollable() Then Return $aZones
     $aZones[0] = 1
     __EcranAndroid_Set($aZones, 0, $g_tEngine[$ENGINE_GAME_VIEW_X], $g_tEngine[$ENGINE_GAME_VIEW_Y], $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
-    __EcranAndroid_Set($aZones, 1, $OUT_UI_LEFT_X - $ECRAN_COLUMN_PAD, $OUT_UI_PAPER_Y, _
-            $OUT_UI_LEFT_W + 2 * $ECRAN_COLUMN_PAD, $OUT_UI_PAPER_H)
+    Local $iTop = RenderOutGameUi_GetLeftColumnTop(), $iBottom = RenderOutGameUi_GetLeftColumnBottom()
+    If Mission_HasActive() Then
+        Local $iClassY = RenderOutGameUi_GetClassListY()
+        __EcranAndroid_SetColumn($aZones, 2, $iClassY, $iBottom)
+        $iBottom = $iClassY - $ECRAN_CLASS_GAP
+    EndIf
+    __EcranAndroid_SetColumn($aZones, 1, $iTop, $iBottom)
     For $i = 0 To 3
-        __EcranAndroid_Set($aZones, 2 + $i, $g_aOutUiTopBarIconRects[$i][0] - $ECRAN_ICON_PAD, $g_aOutUiTopBarIconRects[$i][1] - $ECRAN_ICON_PAD, _
+        __EcranAndroid_Set($aZones, 3 + $i, $g_aOutUiTopBarIconRects[$i][0] - $ECRAN_ICON_PAD, $g_aOutUiTopBarIconRects[$i][1] - $ECRAN_ICON_PAD, _
                 $g_aOutUiTopBarIconRects[$i][2] + 2 * $ECRAN_ICON_PAD, $g_aOutUiTopBarIconRects[$i][3] + 2 * $ECRAN_ICON_PAD)
     Next
-    __EcranAndroid_Set($aZones, 6, $g_aOutUiVolumeMusicHit[0], $g_aOutUiVolumeMusicHit[1], $g_aOutUiVolumeMusicHit[2], $g_aOutUiVolumeMusicHit[3])
-    __EcranAndroid_Set($aZones, 7, $g_aOutUiVolumeSfxHit[0], $g_aOutUiVolumeSfxHit[1], $g_aOutUiVolumeSfxHit[2], $g_aOutUiVolumeSfxHit[3])
-    __EcranAndroid_Set($aZones, 8, $g_aOutUiHelpHit[0], $g_aOutUiHelpHit[1], $g_aOutUiHelpHit[2], $g_aOutUiHelpHit[3])
+    __EcranAndroid_Set($aZones, 7, $g_aOutUiVolumeMusicHit[0], $g_aOutUiVolumeMusicHit[1], $g_aOutUiVolumeMusicHit[2], $g_aOutUiVolumeMusicHit[3])
+    __EcranAndroid_Set($aZones, 8, $g_aOutUiVolumeSfxHit[0], $g_aOutUiVolumeSfxHit[1], $g_aOutUiVolumeSfxHit[2], $g_aOutUiVolumeSfxHit[3])
+    __EcranAndroid_Set($aZones, 9, $g_aOutUiHelpHit[0], $g_aOutUiHelpHit[1], $g_aOutUiHelpHit[2], $g_aOutUiHelpHit[3])
     Return $aZones
+EndFunc
+
+; Un bloc de la colonne de gauche, entre deux hauteurs.
+Func __EcranAndroid_SetColumn(ByRef $aZones, $iZone, $iTop, $iBottom)
+    __EcranAndroid_Set($aZones, $iZone, $OUT_UI_LEFT_X - $ECRAN_COLUMN_PAD, $iTop - $ECRAN_COLUMN_PAD, _
+            $OUT_UI_LEFT_W + 2 * $ECRAN_COLUMN_PAD, $iBottom - $iTop + 2 * $ECRAN_COLUMN_PAD)
 EndFunc
 
 Func __EcranAndroid_Set(ByRef $aZones, $iZone, $iX, $iY, $iW, $iH)

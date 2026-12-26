@@ -2,10 +2,11 @@ name: Captures Windows
 
 # Fait tourner le vrai jeu sur Windows en partie rejouee (dossier replay) et
 # enregistre des images et l'etat du jeu : la reference pour l'affichage.
+# Seulement sur demande, pour menager le quota GitHub : changer .github/demandes/captures-windows.txt.
 on:
   workflow_dispatch:
   push:
-    paths: [ 'replay/**', '!replay/compare*', '!replay/parties.json', '.github/workflows/capture-windows.yml', 'upstream' ]
+    paths: [ '.github/demandes/captures-windows.txt' ]
 
 permissions:
   contents: write

@@ -2,11 +2,11 @@ name: References Windows
 
 # Produit les resultats de reference avec le vrai AutoIt : comportement du
 # langage, puis suite de tests de TommyDDR. A relancer seulement quand les
-# sondes ou la version d'origine changent.
+# sondes ou la version d'origine changent : changer .github/demandes/references-windows.txt.
 on:
   workflow_dispatch:
   push:
-    paths: [ 'semantics/**', '.github/workflows/reference-windows.yml', 'upstream' ]
+    paths: [ '.github/demandes/references-windows.txt' ]
 
 permissions:
   contents: write

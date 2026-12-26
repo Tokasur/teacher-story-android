@@ -9,7 +9,7 @@ final class Zones {
     final boolean game;
     /** La page affichée défile en hauteur. */
     final boolean scrolls;
-    private final Rect[] zones = new Rect[9];
+    private final Rect[] zones = new Rect[10];
 
     /** À créer sur le fil du jeu, entre deux images. */
     Zones() {
@@ -28,12 +28,15 @@ final class Zones {
     /** Cours, salle des profs ou maison. */
     Rect view() { return zones[0]; }
 
-    /** Colonne de gauche : niveau, objectifs, élèves. */
-    Rect column() { return zones[1]; }
+    /** Haut de la colonne de gauche : niveau, objectifs. */
+    Rect goals() { return zones[1]; }
+
+    /** Bas de la colonne de gauche : classe, élèves et notes ; vide hors mission. */
+    Rect pupils() { return zones[2]; }
 
     /** 0 à 3 : Jouer, Chez soi, Classement, Forums. */
-    Rect icon(int i) { return zones[2 + i]; }
+    Rect icon(int i) { return zones[3 + i]; }
 
     /** 0 à 2 : Musique, Sons, Aide. */
-    Rect button(int i) { return zones[6 + i]; }
+    Rect button(int i) { return zones[7 + i]; }
 }

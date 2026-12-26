@@ -1,11 +1,12 @@
 name: Partie au hasard sur Windows
 
 # Le vrai jeu joue au hasard sur Windows ; replay/compare_hasard.py le compare
-# a la meme partie jouee par le portage. Lance quand la liste des parties change.
+# a la meme partie jouee par le portage. Seulement sur demande, pour menager le
+# quota GitHub : changer la liste des parties, .github/demandes/parties.json.
 on:
   workflow_dispatch:
   push:
-    paths: [ 'replay/parties.json', '.github/workflows/hasard-windows.yml' ]
+    paths: [ '.github/demandes/parties.json' ]
 
 permissions:
   contents: write
@@ -18,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - id: lire
-        run: echo "parties=$(tr -d '\n' < replay/parties.json)" >> "$GITHUB_OUTPUT"
+        run: echo "parties=$(tr -d '\n' < .github/demandes/parties.json)" >> "$GITHUB_OUTPUT"
 
   jouer:
     needs: liste
