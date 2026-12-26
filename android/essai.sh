@@ -28,7 +28,12 @@ read -r X Y < <(python3 -c "
 w, h = $W, $H
 s = min(w / 1350, h / 754)
 print(round((w - 1350 * s) / 2 + 961 * s), round((h - 754 * s) / 2 + 382 * s))")
-adb shell input tap "$X" "$Y"
+# Une fenêtre d'Android (« ne répond pas ») peut recevoir ce toucher malgré le réglage : trois essais.
+for _ in 1 2 3; do
+    adb shell input tap "$X" "$Y"
+    sleep 8
+    adb logcat -d | grep -q "Zone de jeu affichée" && break
+done
 for i in 2 3 4 5; do
     sleep 15
     adb exec-out screencap -p > essai/$i.png
