@@ -212,8 +212,14 @@ public final class Ui {
         });
         Mem.DLL.put("setwindowplacement", a -> Rt.b(0));
         Mem.DLL.put("getwindowplacement", a -> Rt.b(0));
-        // Aucune touche enfoncée, aucune manette : le tactile passe par la souris.
-        Mem.DLL.put("getkeyboardstate", a -> Rt.b(1));
+        // Aucune touche enfoncée, mais les boutons de la souris en font partie : le billet de retard n'attend que cet état.
+        Mem.DLL.put("getkeyboardstate", a -> {
+            int[] c = host == null ? new int[4] : host.cursor();
+            Mem.dllstructsetdata(a[0], Rt.b(1), Rt.b(c[2] != 0 ? 0x80 : 0), Rt.b(2));
+            Mem.dllstructsetdata(a[0], Rt.b(1), Rt.b(c[3] != 0 ? 0x80 : 0), Rt.b(3));
+            return Rt.b(1);
+        });
+        // Aucune manette.
         Mem.DLL.put("xinputgetstate", a -> Rt.b(1167));
         Mem.DLL.put("joygetnumdevs", a -> Rt.b(0));
         Mem.DLL.put("joygetposex", a -> Rt.b(165));

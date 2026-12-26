@@ -24,7 +24,7 @@ import rt.Ui;
  * <p>Propriétés : jeu.graine ; jeu.images, nombre d'images avant l'arrêt ; jeu.fin, « coupure » pour s'arrêter net comme
  * un processus tué, « quitter » pour passer par la fermeture du jeu ; jeu.coupe, numéro de l'écriture dans la sauvegarde
  * juste avant laquelle s'arrêter net, compté depuis la première image s'il est négatif ; jeu.jours, décalage de la date ;
- * jeu.photo, fichier où enregistrer la dernière image.
+ * jeu.photo, fichier où enregistrer la dernière image ; jeu.appel, fonction du jeu ou de Singe.au3 appelée à l'image 100.
  */
 public final class Singe implements Consumer<Bitmap> {
     private final Random random = new Random(Long.getLong("jeu.graine", 1));
@@ -67,6 +67,8 @@ public final class Singe implements Consumer<Bitmap> {
             if (n == images) Rt.call("Game_Stop");
             return;
         }
+        String call = System.getProperty("jeu.appel");
+        if (n == 100 && call != null) Rt.call(call);
         int[] e = events.poll();
         if (e != null) cursor = e;
         else if (n > 60 && --wait <= 0) act(b.getWidth(), b.getHeight());
