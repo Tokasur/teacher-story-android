@@ -7,7 +7,8 @@ import rt.Sql;
 public final class Run {
     public static void main(String[] a) throws Exception {
         Sql.engine = new JdbcSqlite();
-        Mac.scriptDir = new java.io.File(a[1]).getAbsolutePath();
+        Mac.scriptDir = rt.Fs.windows(new java.io.File(a[1]));
+        Mac.isCompiled = 0;
         Class.forName(a[0]).getMethod("main", String[].class).invoke(null, (Object) new String[0]);
     }
 }

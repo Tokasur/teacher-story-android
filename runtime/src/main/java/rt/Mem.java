@@ -362,7 +362,6 @@ public final class Mem {
                     a[1] instanceof Struct ? Rt.l(dllstructgetptr(a[1])) : Rt.l(a[1]), (int) Rt.l(a[2]));
             return Rt.b(0);
         });
-        DLL.put("closehandle", a -> Rt.b(1));
     }
 
     static void move(long dst, long src, int n) {

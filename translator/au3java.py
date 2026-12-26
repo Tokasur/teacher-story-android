@@ -712,6 +712,11 @@ class ClassWriter:
     def s_assign(self, target, op, value):
         if target[0] == 'var':
             name = target[1]
+            if op == '&=' and name in self.builders:
+                b, v = self.builders[name], self.localname(name)
+                self.emit('if (%s == null) %s = new StringBuilder(Rt.s(%s));' % (b, b, v))
+                self.emit('%s.append(%s);' % (b, self.as_str(self.ex(value))))
+                return
             if op == '=':
                 v = self.array([None], value) if value[0] == 'arr' else self.obj(self.ex(value))
             else:
@@ -826,8 +831,31 @@ class ClassWriter:
             i += 1
         return False
 
-    def loop(self, head, body, tail='}', before=None):
+    def appended(self, body, cond):
+        """Textes locaux que la boucle ne fait qu'allonger (« $s &= ... ») : un StringBuilder évite de
+        recopier tout le texte à chaque tour."""
+        if any(n[2] is not None for n in find(body, 'exitloop') + find(body, 'continueloop')):
+            return []
+        names = {}
+        for n in find(body, 'assign'):
+            if n[2][0] == 'var' and n[3] == '&=':
+                names[n[2][1]] = names.get(n[2][1], 0) + 1
+        return [x for x, k in sorted(names.items())
+                if x in self.scope and x not in self.boxed and x not in self.statics and x not in self.builders
+                and self.count(x, body) == k and not self.touched(x, body, ('&=',)) and not self.count(x, cond)]
+
+    def loop(self, head, body, tail='}', before=None, cond=()):
         label = ['L%d' % self.uid(), False]
+        built = self.appended(body, list(cond))
+        for x in built:
+            self.builders[x] = 'b%d_%s' % (self.uid(), x)
+            self.emit('StringBuilder %s = null;' % self.builders[x])
+        self.run_loop(label, head, body, tail, before)
+        for x in built:
+            b = self.builders.pop(x)
+            self.emit('if (%s != null) %s = %s.toString();' % (b, self.localname(x), b))
+
+    def run_loop(self, label, head, body, tail, before):
         at = len(self.out)
         self.emit(head)
         self.loops.append(label)
@@ -844,20 +872,20 @@ class ClassWriter:
 
     def s_while(self, e, body):
         c = self.as_bool(self.ex(e))
-        self.loop('while (%s) {' % ('Rt.yes' if c in ('(1 != 0)', 'true') else c), body)
+        self.loop('while (%s) {' % ('Rt.yes' if c in ('(1 != 0)', 'true') else c), body, cond=[e])
 
     def s_do(self, e, body):
         c = self.as_bool(self.ex(e))
-        self.loop('do {', body, '} while (!%s);' % c)
+        self.loop('do {', body, '} while (!%s);' % c, cond=[e])
 
-    def touched(self, name, body):
+    def touched(self, name, body, allowed=()):
         """La variable est-elle modifiée dans ce bloc ?"""
         hit = []
 
         def one(n):
             if not n:
                 return
-            if n[0] == 'assign' and n[2] == ('var', name):
+            if n[0] == 'assign' and n[2] == ('var', name) and n[3] not in allowed:
                 hit.append(1)
             elif n[0] in ('for', 'forin') and isinstance(n[1], int) and n[2] == name:
                 hit.append(1)
@@ -951,7 +979,7 @@ class ClassWriter:
     def begin(self, top):
         self.out, self.depth, self.top = [], 1, top
         self.scope, self.boxed, self.statics, self.prim, self.consts, self.loops = set(), set(), set(), {}, set(), []
-        self.uses = {}
+        self.uses, self.builders = {}, {}
 
     def function(self, f):
         self.begin(False)

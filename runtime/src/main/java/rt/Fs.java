@@ -28,9 +28,13 @@ public final class Fs {
 
     // ----------------------------------------------------------------- chemins
 
+    /** Fichier local vers chemin au format Windows, tel que le jeu les manipule. */
+    public static String windows(File f) { return "C:" + f.getAbsolutePath().replace('/', '\\'); }
+
     /** Chemin Windows vers fichier local ; la casse est ignorée comme sous Windows. */
     static File file(String path) {
         String p = path.replace('\\', '/');
+        if (p.length() > 1 && p.charAt(1) == ':') p = p.substring(2);
         File f = new File(p);
         if (f.exists() || p.isEmpty()) return f;
         File cur = p.startsWith("/") ? new File("/") : new File(".");
@@ -400,6 +404,36 @@ public final class Fs {
         ok();
         Rt.err = 1;
         return "";
+    }
+
+    // ----------------------------------------------------------------- système
+
+    private static final HashMap<String, Integer> MUTEX = new HashMap<>();
+
+    /** Verrou d'instance unique, propre au processus. Rend 0 s'il est déjà pris. */
+    public static Object _singleton(String name, int flag) {
+        ok();
+        if (MUTEX.containsKey(name)) {
+            if (flag == 0) throw Rt.exit(-1);
+            Rt.err = 183;
+            return Rt.b(0);
+        }
+        MUTEX.put(name, next);
+        return Rt.b(next++);
+    }
+
+    static {
+        Mem.DLL.put("closehandle", a -> Rt.b(MUTEX.values().remove(Rt.i(a[0])) ? 1 : 0));
+    }
+
+    /** [état, écart en minutes, nom, date, écart d'hiver, nom, date, écart d'été] */
+    public static Object _date_time_gettimezoneinformation() {
+        ok();
+        java.util.TimeZone z = java.util.TimeZone.getDefault();
+        java.util.Date now = Bi.now().getTime();
+        boolean dst = z.inDaylightTime(now);
+        return new Arr(new Object[] {!z.useDaylightTime() ? 0 : dst ? 2 : 1, -z.getRawOffset() / 60000,
+            z.getID(), "", 0, z.getID(), "", -z.getDSTSavings() / 60000});
     }
 
     // ------------------------------------------------------------------- _Crypt

@@ -6,9 +6,9 @@ import java.util.Calendar;
 public final class Mac {
     private Mac() { }
 
-    /** Dossier du programme (src/ dans le dépôt d'origine), au format du système hôte. */
+    /** Dossier du programme (src/ dans le dépôt d'origine), au format Windows (Fs.windows). */
     public static String scriptDir = ".";
-    public static String tempDir = System.getProperty("java.io.tmpdir");
+    public static String tempDir = Fs.windows(new java.io.File(System.getProperty("java.io.tmpdir")));
     public static String appDataDir = tempDir;
 
     public static String crlf() { return "\r\n"; }
@@ -37,7 +37,10 @@ public final class Mac {
 
     public static int autoitx64() { return 1; }
 
-    public static int compiled() { return 1; }
+    /** 1 : jeu installé (données dans appDataDir) ; 0 : dossiers du dépôt d'origine. */
+    public static int isCompiled = 1;
+
+    public static int compiled() { return isCompiled; }
 
     public static String oslang() { return "040C"; }
 
