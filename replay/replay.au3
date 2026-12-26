@@ -32,18 +32,15 @@ Func Replay_TimerDiff($fStart)
 EndFunc
 
 ; Tirage au sort inchange, note pour comparer les deux versions.
-Func Replay_Random($sSite, $fA = 0, $fB = 0, $iFlag = 0)
+Func Replay_Random($sSite, $vA = Default, $vB = Default, $iFlag = 0)
     Local $v
-    Switch @NumParams
-        Case 1
-            $v = Random()
-        Case 2
-            $v = Random($fA)
-        Case 3
-            $v = Random($fA, $fB)
-        Case Else
-            $v = Random($fA, $fB, $iFlag)
-    EndSwitch
+    If IsKeyword($vA) Then
+        $v = Random()
+    ElseIf IsKeyword($vB) Then
+        $v = Random($vA)
+    Else
+        $v = Random($vA, $vB, $iFlag)
+    EndIf
     Local $iError = @error
     $g_iReplayDraws += 1
     If $g_iReplayDraws <= $REPLAY_MAX_DRAWS Then $g_sReplayDraws &= $g_iReplayFrame & " " & $sSite & " " & $v & @LF
