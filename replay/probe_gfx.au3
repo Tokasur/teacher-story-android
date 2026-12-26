@@ -483,13 +483,19 @@ Func CharPlaces()
     Local $sLog = $g_sOut & "\places.txt", $sOut = ""
     FileDelete($sLog)
     Local $hBrush = _GDIPlus_BrushCreateSolid(0xFF000000)
-    For $iStyle = 0 To 1
+    ; Format ordinaire, puis format typographique (sans marge ni espacement).
+    For $k = 0 To 3
+        Local $iStyle = Mod($k, 2), $bTypo = ($k > 1)
         For $s = 0 To 13
             Begin(500, $aText[0] * 24)
             Modes(5, 2, 0, 1)
             Local $hFont = _GDIPlus_FontCreate($g_ahFam[0], $aSize[$s], $iStyle)
             For $t = 1 To $aText[0]
-                Local $iLen = StringLen($aText[$t]), $hFmt = _GDIPlus_StringFormatCreate(), $sLine = $iStyle & "|" & $aSize[$s] & "|" & $aText[$t] & "|"
+                Local $iLen = StringLen($aText[$t]), $hFmt = _GDIPlus_StringFormatCreate(), $sLine = ($bTypo ? 1 : 0) & "|" & $iStyle & "|" & $aSize[$s] & "|" & $aText[$t] & "|"
+                If $bTypo Then
+                    _GDIPlus_StringFormatDispose($hFmt)
+                    $hFmt = DllCall($__g_hGDIPDll, "int", "GdipCloneStringFormat", "handle", $g_hFmtTypo, "handle*", 0)[2]
+                EndIf
                 Local $tLay = _GDIPlus_RectFCreate(4, $t * 24 - 22, 1000, 100)
                 _GDIPlus_GraphicsDrawStringEx($g_hG, $aText[$t], $hFont, $tLay, $hFmt, $hBrush)
                 ; Au plus 32 plages par format.
@@ -513,7 +519,7 @@ Func CharPlaces()
                 _GDIPlus_StringFormatDispose($hFmt)
             Next
             _GDIPlus_FontDispose($hFont)
-            Finish("places_" & $iStyle & "_" & $aSize[$s])
+            Finish("places_" & ($bTypo ? 1 : 0) & "_" & $iStyle & "_" & $aSize[$s])
         Next
     Next
     FileWrite($sLog, $sOut)
