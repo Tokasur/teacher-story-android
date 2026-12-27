@@ -160,7 +160,8 @@ verifier 9f-apres-import
 # Application coupée par Android pendant le choix du fichier : la réponse arrive à un nouveau lancement.
 OUVERTURES=$(note "Ouverture")
 menu_agrandi
-texte "^Importer" && adb shell am kill $APP
+# « am kill » épargne une application dont l'écran attend une réponse : le système de l'émulateur accepte un vrai arrêt.
+texte "^Importer" && adb shell su 0 kill -9 "$(adb shell pidof $APP | tr -d '\r')"
 sleep 2
 adb shell pidof $APP > essai/coupe-pendant-choix.txt
 texte "^TeacherStory-.*db$"
