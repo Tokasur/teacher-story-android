@@ -1,7 +1,8 @@
 # Teacher Story Android
 
-Portage Android fidèle de [Teacher Story](https://github.com/TommyDDR/TeacherStory-source),
-la version AutoIt de TommyDDR du jeu de Motion Twin.
+Portage Android fidèle de Teacher Story, **basé sur le code de TommyDDR** et partagé avec son accord :
+<https://github.com/TommyDDR/TeacherStory-source>, sa version AutoIt du
+[jeu de Motion Twin](https://github.com/motion-twin/WebGamesArchives).
 
 Le code du jeu n'est pas réécrit : il est **traduit automatiquement** depuis le
 dépôt d'origine (sous-module `upstream/`). Le code traduit n'est ni modifié à la
@@ -24,4 +25,8 @@ main ni versionné. Une correction se fait dans le traducteur ou dans le runtime
 ## Licence
 
 Images, sons et textes : © Motion Twin, [CC BY-NC-SA 4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/).
-Le jeu est gratuit et ne peut pas être vendu.
+Le jeu est gratuit et ne peut pas être vendu. Ces mentions sont aussi dans l'application : « Menu », « Crédits ».
+
+- Police de l'horloge : Quatorze Segments, créée avec Claude à la demande de TommyDDR, qui l'a offerte au portage.
+- Liberation Sans, à la place d'Arial : SIL OFL 1.1.
+- Icônes de la fenêtre « Aide » : Kenney, CC0.

@@ -23,17 +23,50 @@ public final class Ov {
         return Rt.add(right, Rt.b(8));
     }
 
-    /** La fenêtre « Aide » ne parle plus du signalement de bug : c'est la dernière ligne de ses deux colonnes. */
+    /** La fenêtre « Aide » ne parle plus du signalement de bug : c'est la dernière ligne du clavier. */
     public static Object controlshelprules_getkeyboardrows() {
-        return withoutBugRow(Rt.call("ControlsHelpRules_GetKeyboardRows"));
-    }
-
-    public static Object controlshelprules_getpadrows(Object style) {
-        return withoutBugRow(Rt.call("ControlsHelpRules_GetPadRows", style));
-    }
-
-    private static Object withoutBugRow(Object rows) {
+        Object rows = Rt.call("ControlsHelpRules_GetKeyboardRows");
         return app() ? Rt.call("EcranAndroid_NoBugRow", rows) : rows;
+    }
+
+    /** La fenêtre « Aide » a trois pages, choisies par des onglets : tactile, manette, clavier et souris. */
+    public static Object controlshelp_open() {
+        if (app()) Rt.call("EcranAndroid_HelpOpen");
+        return Rt.call("ControlsHelp_Open");
+    }
+
+    public static Object controlshelp_getpanelbitmap(Object width, Object height) {
+        return Rt.call(app() ? "EcranAndroid_HelpPanel" : "ControlsHelp_GetPanelBitmap", width, height);
+    }
+
+    public static Object controlshelp_handleclick(Object inGameView, Object x, Object y) {
+        Object tab = app() && Rt.t(inGameView) ? Rt.call("EcranAndroid_HelpTabAt", x, y) : Rt.b(-1);
+        if (Rt.i(tab) < 0) return Rt.call("ControlsHelp_HandleClick", inGameView, x, y);
+        Rt.call("EcranAndroid_HelpSetPage", tab);
+        return Rt.b(true);
+    }
+
+    public static Object __padtargets_addcontrolshelp() {
+        Object r = Rt.call("__PadTargets_AddControlsHelp");
+        if (app()) Rt.call("EcranAndroid_HelpTargets");
+        return r;
+    }
+
+    public static Object padfocus_stepsubpage(Object delta) {
+        return Rt.call(app() && Rt.t(Rt.call("ControlsHelp_IsOpen")) ? "EcranAndroid_HelpStep" : "PadFocus_StepSubPage", delta);
+    }
+
+    /** La manette ne va que sur ce que l'écran montre : l'écran agrandi laisse de côté une partie de la page. */
+    public static Object padtargets_add(Object key, Object x, Object y, Object w, Object h) {
+        return shown(x, y, w, h) ? Rt.call("PadTargets_Add", key, x, y, w, h) : Rt.b(false);
+    }
+
+    public static Object padtargets_add(Object key, Object x, Object y, Object w, Object h, Object clickX, Object clickY) {
+        return shown(x, y, w, h) ? Rt.call("PadTargets_Add", key, x, y, w, h, clickX, clickY) : Rt.b(false);
+    }
+
+    private static boolean shown(Object x, Object y, Object w, Object h) {
+        return Ui.host == null || Ui.host.visible(Rt.i(x) + Rt.i(w) / 2, Rt.i(y) + Rt.i(h) / 2);
     }
 
     /**
@@ -87,7 +120,7 @@ public final class Ov {
                 : Rt.call("Render_EnsureRoomChronoTextCache", time, width, height, main, small);
     }
 
-    /** Les textes qui parlent de la touche C disent où toucher. */
+    /** Les textes qui parlent de la touche C disent où toucher ; ceux de l'aide tactile s'ajoutent. */
     public static Object l10n_init(Object locale) {
         Object loaded = Rt.call("L10n_Init", locale);
         if (app()) Rt.call("EcranAndroid_Texts");

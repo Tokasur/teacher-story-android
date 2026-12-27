@@ -35,7 +35,9 @@ final class Game {
 
     private static final String TAG = "TeacherStory";
     /** Au plus 60 images par seconde : le jeu d'origine en calcule jusqu'à 500. */
-    private static final long FRAME_NS = 16_600_000;
+    private static final long FRAME_NS = 16_700_000;
+    /** Économie d'énergie : 30 images par seconde, comme le jeu Flash. */
+    private static final long SAVING_FRAME_NS = 33_200_000;
 
     private static boolean started;
     private static boolean paused;
@@ -49,6 +51,11 @@ final class Game {
     static volatile Runnable redraw;
     /** Bouton « Zoom » du jeu. */
     static volatile Runnable enlarge;
+    /** L'écran est agrandi quand l'image montre la zone de jeu. */
+    static volatile boolean enlarged;
+    /** Économie d'énergie : la qualité réduite du jeu, enregistrée avec la partie. */
+    static volatile boolean saving;
+    private static volatile Boolean wanted;
     static final Meter meter = new Meter();
     private static Sound sound;
     private static Save save;
@@ -92,6 +99,9 @@ final class Game {
         }
     }
 
+    /** Le jeu change de qualité à l'image suivante. */
+    static void quality(boolean energy) { wanted = energy; }
+
     private static File root(Context c) { return new File(c.getFilesDir(), "jeu"); }
 
     static Save save(Context c) { return new Save(root(c)); }
@@ -117,6 +127,15 @@ final class Game {
                 @Override public void enlarge() {
                     Runnable r = enlarge;
                     if (r != null) r.run();
+                }
+
+                @Override public int[] keys() { return Pads.keys(); }
+
+                @Override public Ui.Pad pad() { return Pads.pad(); }
+
+                @Override public boolean visible(int x, int y) {
+                    Zones z = zones;
+                    return !enlarged || z == null || !z.game || z.shows(x, y);
                 }
             };
             Gdip.onScreen = Game::shown;
@@ -186,6 +205,8 @@ final class Game {
     private static long last;
     private static boolean playing;
     private static boolean loaded;
+    /** Celles de la dernière image. */
+    private static Zones zones;
 
     static {
         COPY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
@@ -193,6 +214,7 @@ final class Game {
 
     /** Fin d'une image, sur le fil du jeu. */
     private static void shown(Bitmap b) {
+        int err = Rt.err, ext = Rt.ext;
         Frame f = FRAMES[back];
         Bitmap t = f.image;
         if (t == null || t.getWidth() != b.getWidth() || t.getHeight() != b.getHeight()) {
@@ -200,7 +222,7 @@ final class Game {
             t.setHasAlpha(false);
         }
         new Canvas(t).drawBitmap(b, 0, 0, COPY);
-        f.zones = new Zones();
+        f.zones = zones = new Zones();
         if (!loaded && Rt.t(Rt.call("EcranAndroid_Loaded"))) {
             loaded = true;
             save.opened();
@@ -209,6 +231,14 @@ final class Game {
             playing = !playing;
             Journal.note(playing ? "Zone de jeu affichée" : "Page affichée");
         }
+        Boolean energy = wanted;
+        if (loaded && energy != null) {
+            wanted = null;
+            Rt.call("EcranAndroid_Quality", Rt.b(energy));
+        }
+        boolean low = Rt.t(Rt.call("Quality_IsLow"));
+        if (low != saving) Journal.note(low ? "Économie d'énergie" : "Qualité normale");
+        saving = low;
         synchronized (FRAMES) {
             int s = next;
             next = back;
@@ -218,13 +248,17 @@ final class Game {
         message = null;
         refresh();
         long work = System.nanoTime() - last;
-        for (long left; (left = FRAME_NS - (System.nanoTime() - last)) > 0; ) LockSupport.parkNanos(left);
+        long frame = saving ? SAVING_FRAME_NS : FRAME_NS;
+        for (long left; (left = frame - (System.nanoTime() - last)) > 0; ) LockSupport.parkNanos(left);
         long now = System.nanoTime();
         if (last != 0) meter.add(now - last, work);
         last = now;
         Touch.step();
+        Pads.step();
         waitWhilePaused();
         if (closed()) Rt.call("Game_Stop");
+        Rt.err = err;
+        Rt.ext = ext;
     }
 
     private static void waitWhilePaused() {

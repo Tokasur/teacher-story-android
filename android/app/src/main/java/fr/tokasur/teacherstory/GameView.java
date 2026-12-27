@@ -9,6 +9,7 @@ import android.os.Build;
 import android.util.Log;
 import android.view.DisplayCutout;
 import android.view.HapticFeedbackConstants;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -30,6 +31,7 @@ final class GameView extends View {
     private float lastX;
     private float lastY;
     private float scrollRest;
+    private float wheelRest;
     /** Le geste ne finira pas par un clic : le doigt a bougé, est resté posé, ou un second doigt est arrivé. */
     private boolean spent;
     private boolean moved;
@@ -40,7 +42,7 @@ final class GameView extends View {
         this.menu = menu;
         stage = new Stage(getResources().getDisplayMetrics().density);
         settings = c.getSharedPreferences("ecran", Context.MODE_PRIVATE);
-        stage.enlarged = settings.getBoolean("agrandi", true);
+        stage.enlarged = Game.enlarged = settings.getBoolean("agrandi", true);
         slop = 1.5f * ViewConfiguration.get(c).getScaledTouchSlop();
         pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             private float fx;
@@ -92,7 +94,7 @@ final class GameView extends View {
     }
 
     private void enlarge(boolean on) {
-        stage.enlarged = on;
+        stage.enlarged = Game.enlarged = on;
         settings.edit().putBoolean("agrandi", on).apply();
         stage.zoom = 1;
         invalidate();
@@ -105,10 +107,16 @@ final class GameView extends View {
         else stage.draw(c, f, getWidth(), getHeight());
     }
 
+    /** Bouton « Menu », ou Select d'une manette. */
+    void openMenu() {
+        if (Game.crashed) menu.open(() -> share(Game.message + "\n" + Journal.report(getContext())));
+        else menu.open(this::report);
+    }
+
     private void report() { share(Game.meter.report(getWidth(), getHeight()) + Journal.report(getContext())); }
 
     private void act(Stage.Action a) {
-        if (a == Stage.Action.MENU) menu.open(this::report);
+        if (a == Stage.Action.MENU) openMenu();
         else enlarge(a == Stage.Action.ENLARGE);
     }
 
@@ -125,13 +133,20 @@ final class GameView extends View {
         int a = e.getActionMasked();
         float ex = e.getX(), ey = e.getY();
         if (Game.crashed) {
-            if (a == MotionEvent.ACTION_UP) menu.open(() -> share(Game.message + "\n" + Journal.report(getContext())));
+            if (a == MotionEvent.ACTION_UP) openMenu();
             return true;
         }
         pinch.onTouchEvent(e);
         switch (a) {
             case MotionEvent.ACTION_DOWN:
                 down(ex, ey);
+                if (e.isFromSource(InputDevice.SOURCE_MOUSE)) {
+                    removeCallbacks(hold);
+                    if (part != null && e.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
+                        spent = true;
+                        click(true);
+                    }
+                }
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
                 spent = true;
@@ -157,6 +172,22 @@ final class GameView extends View {
             default:
                 break;
         }
+        return true;
+    }
+
+    /** Une souris branchée au téléphone : ce qu'elle survole, puis sa molette. */
+    @Override public boolean onHoverEvent(MotionEvent e) {
+        Stage.Part p = stage.part(e.getX(), e.getY());
+        if (p != null) Touch.move(p.x(e.getX()), p.y(e.getY()));
+        return true;
+    }
+
+    @Override public boolean onGenericMotionEvent(MotionEvent e) {
+        if (e.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e);
+        wheelRest += e.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        int n = (int) wheelRest;
+        wheelRest -= n;
+        Touch.wheel(n);
         return true;
     }
 

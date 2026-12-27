@@ -26,6 +26,8 @@ final class Stage {
     private static final float MAX_ZOOM = 4;
     private static final int BUTTON = 0xFF0B4F5E;
     private static final int LIGHT = 0xFFE0E0E0;
+    /** Jaune du cadre que le jeu dessine autour de la sélection de la manette. */
+    private static final int FOCUS = 0xFFFFD35B;
 
     /** Un morceau de l'image du jeu, sa place à l'écran, et la surface qui réagit au doigt. */
     static final class Part {
@@ -64,6 +66,7 @@ final class Stage {
     private final Pixels pixels = new Pixels();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint frame = new Paint();
     private final float dp;
     private final ArrayList<Part> parts = new ArrayList<>();
     private final ArrayList<Button> buttons = new ArrayList<>();
@@ -147,7 +150,9 @@ final class Stage {
             Rect icon = z.icon(i);
             float k = Math.min((iw - m) / icon.width(), (sh - m) / icon.height());
             float hw = icon.width() * k / 2, hh = icon.height() * k / 2, cx = ix + iw / 2, cy = sy + sh / 2;
-            part(c, icon, new RectF(cx - hw, cy - hh, cx + hw, cy + hh), new RectF(ix, sy, ix + iw, sy + sh));
+            RectF place = new RectF(cx - hw, cy - hh, cx + hw, cy + hh);
+            part(c, icon, place, new RectF(ix, sy, ix + iw, sy + sh));
+            focus(c, z, icon, place);
         }
 
         // Les boutons de l'application, larges selon leur texte.
@@ -172,7 +177,9 @@ final class Stage {
             for (int i = 0; i < 3; i++) {
                 Rect b = z.button(i);
                 float ww = b.width() * k, y = top + m + (high - b.height()) * k / 2;
-                part(c, b, new RectF(x, y, x + ww, y + b.height() * k), new RectF(x - m / 2, top, x + ww + m / 2, up));
+                RectF place = new RectF(x, y, x + ww, y + b.height() * k);
+                part(c, b, place, new RectF(x - m / 2, top, x + ww + m / 2, up));
+                focus(c, z, b, place);
                 x += ww + m;
             }
         }
@@ -216,6 +223,15 @@ final class Stage {
         if (src.isEmpty() || dst.isEmpty()) return;
         pixels.draw(c, src, dst);
         parts.add(new Part(src, dst, touch == null ? dst : touch));
+    }
+
+    /** Les boutons du jeu sont découpés au plus juste : le cadre de la sélection, autour d'eux, est à redessiner. */
+    private void focus(Canvas c, Zones z, Rect src, RectF dst) {
+        if (z.focus.isEmpty() || !src.contains(z.focus.centerX(), z.focus.centerY())) return;
+        frame.setColor(FOCUS);
+        frame.setStyle(Paint.Style.STROKE);
+        frame.setStrokeWidth(2 * dp);
+        c.drawRect(dst.left - dp, dst.top - dp, dst.right + dp, dst.bottom + dp, frame);
     }
 
     private void button(String s, float x, float y, float w, float h, Action action) {

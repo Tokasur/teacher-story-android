@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import rt.Rt;
 
 /**
- * Le doigt remplace la souris. Le jeu lit la souris une fois par image : chaque changement (arrivée, appui, relâchement)
+ * Le doigt, ou une souris branchée au téléphone, est la souris du jeu. Le jeu lit la souris une fois par image : chaque changement (arrivée, appui, relâchement)
  * dure donc au moins une image, même pour un toucher très bref.
  */
 final class Touch {
@@ -21,6 +21,7 @@ final class Touch {
     private static int left;
     private static int right;
     private static int scroll;
+    private static int wheel;
     private static Runnable back;
 
     /** La souris passe à cet endroit de l'image du jeu. */
@@ -38,16 +39,21 @@ final class Touch {
     /** Fait défiler la page de ce nombre de pixels du jeu. */
     static synchronized void scroll(int pixels) { scroll += pixels; }
 
+    /** Molette d'une souris : vers le haut si positif. */
+    static synchronized void wheel(int notches) { wheel += notches; }
+
     /** Bouton Retour d'Android ; nothing est appelé si le jeu n'avait rien à fermer. */
     static synchronized void back(Runnable nothing) { back = nothing; }
 
     /** Une fois par image, sur le fil du jeu. */
     static void step() {
-        int pixels;
+        int pixels, notches;
         Runnable nothing;
         synchronized (Touch.class) {
             pixels = scroll;
             scroll = 0;
+            notches = wheel;
+            wheel = 0;
             nothing = back;
             back = null;
             int[] e = EVENTS.poll();
@@ -61,6 +67,7 @@ final class Touch {
             }
         }
         if (pixels != 0) Rt.call("EcranAndroid_Scroll", Rt.b(pixels));
+        if (notches != 0) Rt.call("EcranAndroid_Wheel", Rt.b(notches));
         if (nothing != null && !Rt.t(Rt.call("EcranAndroid_Back"))) nothing.run();
     }
 

@@ -46,7 +46,7 @@ final class Meter {
     synchronized String report(int w, int h) {
         StringBuilder s = new StringBuilder("Teacher Story Android, rapport\n");
         s.append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE)
-                .append(", écran ").append(w).append(" x ").append(h).append('\n');
+                .append(", écran ").append(w).append(" x ").append(h).append(Game.saving ? ", économie d'énergie\n" : "\n");
         for (String l : slices) s.append(l).append('\n');
         return s.toString();
     }

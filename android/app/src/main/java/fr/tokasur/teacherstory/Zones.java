@@ -10,6 +10,8 @@ final class Zones {
     /** La page affichée défile en hauteur. */
     final boolean scrolls;
     private final Rect[] zones = new Rect[10];
+    /** Sélection de la manette ; vide sans manette en main. */
+    final Rect focus;
 
     /** À créer sur le fil du jeu, entre deux images. */
     Zones() {
@@ -17,12 +19,21 @@ final class Zones {
         Object z = Rt.call("EcranAndroid_Zones");
         game = Rt.i(Rt.get(z, 0)) == 1;
         scrolls = Rt.i(Rt.get(z, 1)) == 1;
-        for (int i = 0; i < zones.length; i++) {
-            int x = Rt.i(Rt.get(z, 2 + 4 * i)), y = Rt.i(Rt.get(z, 3 + 4 * i));
-            zones[i] = new Rect(x, y, x + Rt.i(Rt.get(z, 4 + 4 * i)), y + Rt.i(Rt.get(z, 5 + 4 * i)));
-        }
+        for (int i = 0; i < zones.length; i++) zones[i] = rect(z, i);
+        focus = rect(z, zones.length);
         Rt.err = err;
         Rt.ext = ext;
+    }
+
+    private static Rect rect(Object z, int i) {
+        int x = Rt.i(Rt.get(z, 2 + 4 * i)), y = Rt.i(Rt.get(z, 3 + 4 * i));
+        return new Rect(x, y, x + Rt.i(Rt.get(z, 4 + 4 * i)), y + Rt.i(Rt.get(z, 5 + 4 * i)));
+    }
+
+    /** Vrai si l'écran agrandi montre ce point de l'image du jeu. */
+    boolean shows(int x, int y) {
+        for (Rect r : zones) if (r.contains(x, y)) return true;
+        return false;
     }
 
     /** Cours, salle des profs ou maison. */

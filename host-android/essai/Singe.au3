@@ -18,3 +18,12 @@ Func Singe_Late()
     LateStudent_MakeLate(0, 1)
     LateStudent_TriggerArrival(0)
 EndFunc
+
+; Etat de la classe apres une action (host/Cadence.java) : tours joues, self-control, resistance des eleves.
+Func Singe_State()
+    Local $sOut = "tour " & $g_tScene[$SCENE_TURN_ELAPSED] & ", self-control " & $g_tScene[$SCENE_PROF_HP] & ", eleves"
+    For $i = 0 To UBound($g_aStudents) - 1
+        $sOut &= " " & $g_aStudents[$i][$STUDENT_HP]
+    Next
+    Return $sOut
+EndFunc

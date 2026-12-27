@@ -21,6 +21,98 @@ public final class Ui {
 
         /** Bouton « Zoom » du jeu : l'hôte agrandit lui-même la zone de jeu. */
         void enlarge();
+
+        /** Touches enfoncées, en codes de Windows, prises dans {@link #KEYS} ; les autres sont ignorées. */
+        default int[] keys() { return NONE; }
+
+        /** Manette en main, ou null. Lue plusieurs fois par image : elle ne change pas pendant une image. */
+        default Pad pad() { return null; }
+
+        /** Faux si l'écran ne montre pas ce point de l'image du jeu : la manette n'y va pas. */
+        default boolean visible(int x, int y) { return true; }
+    }
+
+    /** Touches du jeu publié : Retour arrière, Maj, Échap, C (chapeau), D (images par seconde), Q (qualité). */
+    static final int[] KEYS = {0x08, 0x10, 0x1B, 0x43, 0x44, 0x51};
+    private static final int[] NONE = {};
+
+    /** État d'une manette, avec les noms de boutons de Xbox. Sticks de -1 à 1, vers la droite et vers le bas ; gâchettes de 0 à 1. */
+    public static final class Pad {
+        public static final int UP = 0x0001, DOWN = 0x0002, LEFT = 0x0004, RIGHT = 0x0008, START = 0x0010;
+        public static final int LB = 0x0100, RB = 0x0200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+        static final int SONY = 0x054C;
+        /** Boutons d'une manette PlayStation dans l'ordre de Windows, à partir de 1 : carré, croix, rond, triangle, L1, R1, puis L2, R2, Share, Options. Share sert à l'application. */
+        private static final int[] SONY_ORDER = {X, A, B, Y, LB, RB, 0, 0, 0, START};
+
+        public int buttons;
+        public float leftX;
+        public float leftY;
+        public float rightX;
+        public float rightY;
+        public float leftTrigger;
+        public float rightTrigger;
+        /** Identifiants USB du fabricant et du modèle : le jeu montre les icônes de la bonne manette. */
+        public int vendor;
+        public int product;
+
+        boolean sony() { return vendor == SONY; }
+
+        private int sonyButtons() {
+            int r = (leftTrigger > 0.12f ? 0x40 : 0) | (rightTrigger > 0.12f ? 0x80 : 0);
+            for (int i = 0; i < SONY_ORDER.length; i++) if ((buttons & SONY_ORDER[i]) != 0) r |= 1 << i;
+            return r;
+        }
+
+        /** Croix en centièmes de degré depuis le haut, dans le sens des aiguilles d'une montre ; 65535 au repos. */
+        private int angle() {
+            int x = ((buttons & RIGHT) != 0 ? 1 : 0) - ((buttons & LEFT) != 0 ? 1 : 0);
+            int y = ((buttons & DOWN) != 0 ? 1 : 0) - ((buttons & UP) != 0 ? 1 : 0);
+            return x == 0 && y == 0 ? 0xFFFF : (int) Math.round(Math.toDegrees(Math.atan2(x, -y)) + 360) % 360 * 100;
+        }
+    }
+
+    /** Comme sur Windows, une manette PlayStation est lue par winmm et toutes les autres par XInput. */
+    private static Pad pad(boolean sony) {
+        Pad p = host == null ? null : host.pad();
+        return p != null && p.sony() == sony ? p : null;
+    }
+
+    private static Object xinput(Object[] a) {
+        Pad p = Rt.i(a[0]) == 0 ? pad(false) : null;
+        if (p == null) return Rt.b(1167);
+        Object s = a[1];
+        Mem.dllstructsetdata(s, "buttons", Rt.b(p.buttons));
+        Mem.dllstructsetdata(s, "lt", Rt.b(Math.round(255 * p.leftTrigger)));
+        Mem.dllstructsetdata(s, "rt", Rt.b(Math.round(255 * p.rightTrigger)));
+        Mem.dllstructsetdata(s, "lx", Rt.b(Math.round(32767 * p.leftX)));
+        Mem.dllstructsetdata(s, "ly", Rt.b(Math.round(-32767 * p.leftY)));
+        Mem.dllstructsetdata(s, "rx", Rt.b(Math.round(32767 * p.rightX)));
+        Mem.dllstructsetdata(s, "ry", Rt.b(Math.round(-32767 * p.rightY)));
+        return Rt.b(0);
+    }
+
+    private static Object winmm(Object[] a) {
+        Pad p = Rt.i(a[0]) == 0 ? pad(true) : null;
+        if (p == null) return Rt.b(165);
+        Object s = a[1];
+        Mem.dllstructsetdata(s, "x", axis(p.leftX));
+        Mem.dllstructsetdata(s, "y", axis(p.leftY));
+        Mem.dllstructsetdata(s, "z", axis(p.rightX));
+        Mem.dllstructsetdata(s, "r", axis(p.rightY));
+        Mem.dllstructsetdata(s, "buttons", Rt.b(p.sonyButtons()));
+        Mem.dllstructsetdata(s, "pov", Rt.b(p.angle()));
+        return Rt.b(0);
+    }
+
+    private static Object axis(float v) { return Rt.b(Math.round(65535 * (v + 1) / 2)); }
+
+    /** Seuls les identifiants : le jeu prend de 0 à 65535 pour les axes sans bornes. */
+    private static Object winmmCaps(Object[] a) {
+        Pad p = Rt.i(a[0]) == 0 ? pad(true) : null;
+        if (p == null) return Rt.b(165);
+        Mem.dllstructsetdata(a[1], "mid", Rt.b(p.vendor));
+        Mem.dllstructsetdata(a[1], "pid", Rt.b(p.product));
+        return Rt.b(0);
     }
 
     public static Host host;
@@ -212,17 +304,21 @@ public final class Ui {
         });
         Mem.DLL.put("setwindowplacement", a -> Rt.b(0));
         Mem.DLL.put("getwindowplacement", a -> Rt.b(0));
-        // Aucune touche enfoncée, mais les boutons de la souris en font partie : le billet de retard n'attend que cet état.
+        // Les boutons de la souris en font partie : le billet de retard n'attend que cet état.
         Mem.DLL.put("getkeyboardstate", a -> {
+            for (int k : KEYS) Mem.dllstructsetdata(a[0], Rt.b(1), Rt.b(0), Rt.b(k + 1));
+            if (host != null) for (int k : host.keys()) {
+                if (java.util.Arrays.binarySearch(KEYS, k) >= 0) Mem.dllstructsetdata(a[0], Rt.b(1), Rt.b(0x80), Rt.b(k + 1));
+            }
             int[] c = host == null ? new int[4] : host.cursor();
             Mem.dllstructsetdata(a[0], Rt.b(1), Rt.b(c[2] != 0 ? 0x80 : 0), Rt.b(2));
             Mem.dllstructsetdata(a[0], Rt.b(1), Rt.b(c[3] != 0 ? 0x80 : 0), Rt.b(3));
             return Rt.b(1);
         });
-        // Aucune manette.
-        Mem.DLL.put("xinputgetstate", a -> Rt.b(1167));
-        Mem.DLL.put("joygetnumdevs", a -> Rt.b(0));
-        Mem.DLL.put("joygetposex", a -> Rt.b(165));
+        Mem.DLL.put("xinputgetstate", Ui::xinput);
+        Mem.DLL.put("joygetnumdevs", a -> Rt.b(pad(true) == null ? 0 : 1));
+        Mem.DLL.put("joygetposex", Ui::winmm);
+        Mem.DLL.put("joygetdevcapsw", Ui::winmmCaps);
         Mem.DLL.put("timebeginperiod", a -> Rt.b(0));
         Mem.DLL.put("timeendperiod", a -> Rt.b(0));
         Snd.install();

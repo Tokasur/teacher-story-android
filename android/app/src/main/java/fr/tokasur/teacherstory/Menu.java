@@ -7,6 +7,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.text.SpannableString;
+import android.text.method.LinkMovementMethod;
+import android.text.util.Linkify;
+import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
@@ -19,7 +23,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Bouton « Menu » : envoyer un rapport, exporter ou importer la partie.
+ * Bouton « Menu » : économie d'énergie, exporter ou importer la partie, envoyer un rapport, crédits.
  *
  * <p>Choisir un fichier cache le jeu, qui se ferme donc et enregistre tout ; il est relancé une fois le fichier copié.
  * Android peut couper l'application pendant ce choix : la réponse arrive alors à un nouveau lancement.
@@ -28,11 +32,23 @@ final class Menu {
     private static final int EXPORT = 1;
     private static final int IMPORT = 2;
     private static final String NOTICE = "avis";
+    /** Le mot sur le code et le lien du dépôt sont la condition de TommyDDR pour partager le portage. */
+    private static final String CREDITS = "Ce portage est basé sur le code de Teacher Story par TommyDDR, traduit pour Android avec son accord :\n"
+            + "https://github.com/TommyDDR/TeacherStory-source\n\n"
+            + "Jeu d'origine, images, sons et textes : Motion Twin, sous licence Creative Commons BY-NC-SA 4.0. Ce portage suit la "
+            + "même licence : il est gratuit et ne peut pas être vendu.\n"
+            + "https://github.com/motion-twin/WebGamesArchives\n"
+            + "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr\n\n"
+            + "Changements : commandes, aide et mise en page adaptées au téléphone.\n\n"
+            + "Police de l'horloge : Quatorze Segments, offerte par TommyDDR. Police Liberation Sans : licence SIL OFL 1.1. "
+            + "Icônes de l'aide : Kenney, domaine public.";
 
     private final Activity activity;
     private final Save save;
     /** Le joueur choisit un fichier. */
     boolean choosing;
+    /** Fenêtres ouvertes : la suivante s'affiche avant que la précédente soit fermée. */
+    private int windows;
 
     Menu(Activity activity) {
         this.activity = activity;
@@ -48,6 +64,12 @@ final class Menu {
     void open(Runnable report) {
         ArrayList<String> names = new ArrayList<>();
         ArrayList<Runnable> actions = new ArrayList<>();
+        boolean saving = !Game.saving;
+        names.add(saving ? "Économie d'énergie : 30 images par seconde, moins d'effets" : "Qualité normale : 60 images par seconde");
+        actions.add(() -> {
+            Game.quality(saving);
+            toast(saving ? "Économie d'énergie" : "Qualité normale");
+        });
         names.add("Exporter la partie");
         actions.add(() -> choose(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream")
                 .putExtra(Intent.EXTRA_TITLE, "TeacherStory-" + new SimpleDateFormat("yyyy-MM-dd-HH'h'mm", Locale.FRANCE).format(new Date()) + ".db"), EXPORT));
@@ -60,13 +82,26 @@ final class Menu {
         }
         names.add("Envoyer un rapport");
         actions.add(report);
+        names.add("Crédits");
+        actions.add(this::credits);
         show(new AlertDialog.Builder(activity).setTitle("Menu").setItems(names.toArray(new String[0]), (d, i) -> actions.get(i).run()));
     }
 
     /** Le jeu attend tant que la fenêtre est ouverte. */
-    private void show(AlertDialog.Builder b) {
+    private AlertDialog show(AlertDialog.Builder b) {
+        windows++;
         Game.pause(true);
-        b.setOnDismissListener(d -> Game.pause(false)).show();
+        return b.setOnDismissListener(d -> {
+            if (--windows == 0) Game.pause(false);
+        }).show();
+    }
+
+    private void credits() {
+        SpannableString s = new SpannableString(CREDITS);
+        Linkify.addLinks(s, Linkify.WEB_URLS);
+        TextView t = show(new AlertDialog.Builder(activity).setTitle("Crédits").setMessage(s).setPositiveButton("Fermer", null))
+                .findViewById(android.R.id.message);
+        t.setMovementMethod(LinkMovementMethod.getInstance());
     }
 
     private void choose(Intent i, int request) {

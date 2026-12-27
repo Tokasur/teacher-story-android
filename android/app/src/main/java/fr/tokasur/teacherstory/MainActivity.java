@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -18,6 +20,7 @@ public final class MainActivity extends Activity {
     private static final int LEAVE_MS = 2500;
 
     private Menu menu;
+    private GameView view;
     private boolean stopped;
     private long lastBack = -LEAVE_MS;
 
@@ -32,7 +35,8 @@ public final class MainActivity extends Activity {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         Game.start(getApplicationContext());
         menu = new Menu(this);
-        setContentView(new GameView(this, menu));
+        view = new GameView(this, menu);
+        setContentView(view);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
@@ -42,7 +46,8 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) {
+        if (!focus) Pads.release();
+        else {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -52,6 +57,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         stopped = false;
+        Pads.watch(this);
         // Revenu avant la fin du processus précédent : le jeu repart de la partie enregistrée.
         if (Game.closed() && !menu.choosing) {
             Journal.note("Retour pendant la fermeture : redémarrage");
@@ -65,6 +71,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         stopped = true;
+        Pads.unwatch(this);
         Journal.note("Application quittée");
         Game.close();
         super.onStop();
@@ -78,6 +85,17 @@ public final class MainActivity extends Activity {
         super.onResume();
         Game.pause(false);
     }
+
+    /** Le bouton Select n'a pas d'emploi dans le jeu sans le signalement de bug. */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) view.openMenu();
+            return true;
+        }
+        return Pads.key(e) || super.dispatchKeyEvent(e);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { return Pads.motion(e) || super.dispatchGenericMotionEvent(e); }
 
     /** Le bouton Retour ferme la fenêtre ou l'écran ouvert dans le jeu ; sans rien à fermer, deux appuis quittent l'application. */
     private void back() {

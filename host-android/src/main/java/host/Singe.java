@@ -21,7 +21,7 @@ import rt.Ui;
  * -Djeu.essai=host.Singe et le jeu traduit avec --avec host-android/essai/Singe.au3. L'horloge est simulée : 60 images
  * font une seconde de jeu.
  *
- * <p>Propriétés : jeu.graine ; jeu.images, nombre d'images avant l'arrêt ; jeu.fin, « coupure » pour s'arrêter net comme
+ * <p>Propriétés : jeu.graine ; jeu.manette, « true » pour jouer à la manette au lieu de la souris ; jeu.images, nombre d'images avant l'arrêt ; jeu.fin, « coupure » pour s'arrêter net comme
  * un processus tué, « quitter » pour passer par la fermeture du jeu ; jeu.coupe, numéro de l'écriture dans la sauvegarde
  * juste avant laquelle s'arrêter net, compté depuis la première image s'il est négatif ; jeu.jours, décalage de la date ;
  * jeu.photo, fichier où enregistrer la dernière image ; jeu.appel, fonction du jeu ou de Singe.au3 appelée à l'image 100.
@@ -34,6 +34,8 @@ public final class Singe implements Consumer<Bitmap> {
     private final ArrayDeque<String> trace = new ArrayDeque<>();
     private final TreeMap<String, Integer> screens = new TreeMap<>();
     private int[] cursor = new int[4];
+    private final Ui.Pad pad = Boolean.getBoolean("jeu.manette") ? new Ui.Pad() : null;
+    private int release;
     private int n;
     private int wait;
     private long calls;
@@ -51,6 +53,8 @@ public final class Singe implements Consumer<Bitmap> {
             @Override public void resized(int w, int h) { Gdip.resizeWindow(w, h); }
 
             @Override public void enlarge() { }
+
+            @Override public Ui.Pad pad() { return pad; }
         };
         Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println(writes + " écritures, dont " + played + " en jouant ; dernières actions : " + trace)));
     }
@@ -69,9 +73,36 @@ public final class Singe implements Consumer<Bitmap> {
         }
         String call = System.getProperty("jeu.appel");
         if (n == 100 && call != null) Rt.call(call);
+        if (pad != null && n > 60) {
+            pad();
+            return;
+        }
         int[] e = events.poll();
         if (e != null) cursor = e;
         else if (n > 60 && --wait <= 0) act(b.getWidth(), b.getHeight());
+    }
+
+    /** Des boutons au hasard, surtout la croix et valider, tenus quelques images ; parfois un stick ou une gâchette. */
+    private void pad() {
+        if (--release > 0) return;
+        pad.buttons = 0;
+        pad.leftX = pad.leftY = pad.rightX = pad.rightY = pad.leftTrigger = pad.rightTrigger = 0;
+        release = 2 + random.nextInt(8);
+        int dice = random.nextInt(100);
+        if (dice < 30) release = 1 + random.nextInt(dice < 3 ? 200 : 20);
+        else if (dice < 60) pad.buttons = 1 << random.nextInt(4);
+        else if (dice < 82) pad.buttons = Ui.Pad.A;
+        else if (dice < 85) pad.rightY = random.nextInt(3) - 1;
+        else if (dice < 88) pad.leftX = random.nextInt(3) - 1;
+        else if (dice < 91) pad.rightTrigger = 1;
+        else if (dice < 93) pad.leftTrigger = 1;
+        else pad.buttons = new int[] {Ui.Pad.B, Ui.Pad.X, Ui.Pad.Y, Ui.Pad.LB, Ui.Pad.RB, Ui.Pad.START, Ui.Pad.B}[random.nextInt(7)];
+        int err = Rt.err, ext = Rt.ext;
+        screens.merge(Rt.s(Rt.call("Singe_Targets")).split("\\|")[0], 1, Integer::sum);
+        Rt.err = err;
+        Rt.ext = ext;
+        trace.add(n + " " + Integer.toHexString(pad.buttons));
+        if (trace.size() > 12) trace.poll();
     }
 
     private void act(int w, int h) {
