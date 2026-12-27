@@ -11,7 +11,8 @@ La copie est la meme pour le vrai AutoIt (Windows) et pour le Java traduit :
 - chaque tirage est note, pour trouver ou deux parties divergent ;
 - la souris suit le scenario (scenario.au3) ;
 - des images et l'etat du jeu sont enregistres aux moments choisis ;
-- le rapport de bug et le zoom de la fenetre, sans effet sur Android (ECARTS.md), n'en ont pas non plus ici ;
+- le zoom de la fenetre, sans effet sur Android (ECARTS.md), n'en a pas non plus ici ;
+- le signalement de bug est retire, comme dans l'application : rien ne part vers le depot de TommyDDR ;
 - le bouton de la souris lu comme une touche suit la meme souris.
 Rien d'autre n'est change : un ecart entre les deux versions vient du portage.
 """
@@ -25,8 +26,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATE = {'YEAR': '"2026"', 'MON': '"12"', 'MDAY': '"15"', 'HOUR': '"10"', 'MIN': '"30"', 'SEC': '"25"', 'MSEC': '"500"'}
 
 # Reponse donnee des l'entree de quelques fonctions.
+# Signalement de bug : sa fenetre est remplacee par celle de l'application, qui ne fait rien ; les fichiers qui fabriquent et
+# envoient le rapport ne sont pas copies. BugReportCapture.au3 reste : replay.au3 s'en sert pour enregistrer les images.
+NO_REPORT = os.path.join(HERE, '..', 'android', 'jeu', 'SansRapport.au3')
+REPORT_FILES = ('BugReport.au3', 'BugReportUpload.au3')
+
 ANSWERS = [
-    ('BugReportUi.au3', 'Func BugReportUi_Open()', 'If True Then Return False'),
     ('WindowZoom.au3', 'Func WindowZoom_SetZoom($iZoom)', 'If True Then Return False'),
     ('WindowZoom.au3', 'Func WindowZoom_IsAvailable()', 'If True Then Return False'),
     ('main.au3', 'Func Input_IsKeyDown($iVirtualKey)', 'If $iVirtualKey = 1 Then Return ($g_iReplayMouseDown <> 0)'),
@@ -115,7 +120,11 @@ def main():
         rel = os.path.relpath(root, up)
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
         for f in files:
+            if f in REPORT_FILES:
+                continue
             a, b = os.path.join(root, f), os.path.join(dst, rel, f)
+            if f == 'BugReportUi.au3':
+                a = NO_REPORT
             if not f.endswith('.au3'):
                 shutil.copyfile(a, b)
                 continue

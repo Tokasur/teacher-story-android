@@ -1,6 +1,7 @@
 """Traduit un programme AutoIt en Java.
 
     python3 translator/au3java.py <fichier.au3> <paquet> <dossier de sortie> [--runtime DIR]
+        [--avec FICHIER.AU3] [--remplace NOM.AU3=FICHIER.AU3]
     python3 translator/au3java.py --exprs <exprs.txt> <paquet> <dossier de sortie>
 
 Chaque fichier .au3 devient une classe : ses variables globales sont des champs statiques, ses
@@ -146,6 +147,8 @@ class Program:
         self.files = {}        # chemin réel -> FileUnit
         self.order = []
         self.extra = []        # fichiers traduits avec le programme sans y être inclus
+        self.swap = {}         # nom d'un fichier inclus -> fichier traduit à sa place
+        self.swapped = set()
         self.funcs = {}
         self.globals = {}
         self.warnings = []
@@ -168,6 +171,10 @@ class Program:
         for st in fp.top:
             if st[0] == 'include' and not st[3]:
                 inc = os.path.join(os.path.dirname(real), st[2].replace('\\', '/'))
+                name = os.path.basename(inc)
+                if name in self.swap:
+                    inc = self.swap[name]
+                    self.swapped.add(name)
                 if not os.path.exists(inc):
                     raise SystemExit('%s:%d : fichier inclus introuvable : %s' % (fp.name, st[1], st[2]))
                 u.includes[st[1]] = self.load(inc, root)
@@ -1166,12 +1173,16 @@ def write(path, text):
         f.write(text)
 
 
-def translate(main, package, out, dirs, guard=False, extra=()):
+def translate(main, package, out, dirs, guard=False, extra=(), swap=None):
     prog = Program(RuntimeIndex(dirs))
+    prog.swap = swap or {}
     prog.guard = guard
     prog.byref_elements = 0
     root = os.path.dirname(os.path.realpath(main))
     prog.main = prog.load(main, root)
+    for name in prog.swap:
+        if name not in prog.swapped:
+            raise SystemExit('fichier à remplacer, inclus nulle part : ' + name)
     prog.extra = [prog.load(x, os.path.dirname(os.path.realpath(x))) for x in extra]
     prog.analyse()
     folder = os.path.join(out, *package.split('.'))
@@ -1232,13 +1243,15 @@ def main():
     ap.add_argument('--runtime', action='append')
     ap.add_argument('--avec', action='append', default=[], metavar='FICHIER.AU3',
                     help='fichier de fonctions traduit avec le programme, sans y être inclus')
+    ap.add_argument('--remplace', action='append', default=[], metavar='NOM.AU3=FICHIER.AU3',
+                    help='traduit FICHIER.AU3 partout où NOM.AU3 est inclus')
     a = ap.parse_args()
     here = os.path.dirname(os.path.realpath(__file__))
     dirs = a.runtime or [os.path.join(here, '..', 'runtime', 'src', 'main', 'java')]
     if a.exprs:
         prog = translate_exprs(a.source, a.package, a.out, dirs)
     else:
-        prog = translate(a.source, a.package, a.out, dirs, a.guard, a.avec)
+        prog = translate(a.source, a.package, a.out, dirs, a.guard, a.avec, dict(x.split('=', 1) for x in a.remplace))
     for w in prog.warnings:
         print('attention :', w)
     for name, where in sorted(prog.missing.items(), key=lambda x: -len(x[1])):

@@ -33,6 +33,8 @@ jobs:
         run: python3 android/prepare.py
       - name: Assembler
         run: gradle -p android :app:assembleRelease --stacktrace
+      - name: Vérifier que rien ne peut partir sur Internet
+        run: python3 android/sans_envoi.py android/app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v5
         with:
           name: apk

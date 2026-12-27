@@ -33,6 +33,10 @@ jobs:
             Get-Content "$s.log"
           }
           if (Test-Path semantics\out_stmt.txt) { Move-Item semantics\out_stmt.txt semantics\ref_stmt.txt -Force }
+      # Ses tests n'envoient de rapport qu'a la machine elle-meme ; par surete, l'adresse de son serveur est coupee.
+      - name: Couper le serveur des rapports de bug
+        shell: pwsh
+        run: Add-Content C:\Windows\System32\drivers\etc\hosts "`r`n0.0.0.0 teacherstory-reports.teacherstory.workers.dev"
       - name: Tests de TommyDDR (x64)
         shell: pwsh
         run: |

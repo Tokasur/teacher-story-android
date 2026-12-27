@@ -621,6 +621,12 @@ public final class Rt {
         return e.disp.call(e.id, a);
     }
 
+    /** Vrai si le programme traduit contient cette fonction. */
+    public static boolean has(String name) {
+        Entry e = FUNCS.get(name.toLowerCase());
+        return e != null && e.disp != null;
+    }
+
     public static Object missing(String name, Object... a) {
         throw new UnsupportedOperationException("Fonction AutoIt pas encore fournie : " + name);
     }

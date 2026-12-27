@@ -7,11 +7,33 @@ package rt;
 public final class Ov {
     private Ov() { }
 
-    /** Le formulaire de bug envoie des rapports dans le dépôt de TommyDDR : rien ne doit y partir depuis Android. */
-    public static Object bugreportui_open() {
+    /** Le jeu est traduit pour l'application, et non pour ses tests ou pour une comparaison avec Windows. */
+    private static boolean app() {
+        return Rt.has("EcranAndroid_Zones");
+    }
+
+    /**
+     * Pas de bouton « Signaler un bug » sur Android (voir android/jeu/SansRapport.au3). Le jeu retire 8 pixels à la
+     * valeur rendue pour placer le bouton « Zoom » : il prend la place libre, à la même distance de « Musique ».
+     */
+    public static Object renderoutgameui_drawreportbugbutton(Object graphics, Object right, Object y, Object height) {
+        if (!app()) return Rt.call("RenderOutGameUi_DrawReportBugButton", graphics, right, y, height);
         Rt.err = 0;
         Rt.ext = 0;
-        return Rt.b(0);
+        return Rt.add(right, Rt.b(8));
+    }
+
+    /** La fenêtre « Aide » ne parle plus du signalement de bug : c'est la dernière ligne de ses deux colonnes. */
+    public static Object controlshelprules_getkeyboardrows() {
+        return withoutBugRow(Rt.call("ControlsHelpRules_GetKeyboardRows"));
+    }
+
+    public static Object controlshelprules_getpadrows(Object style) {
+        return withoutBugRow(Rt.call("ControlsHelpRules_GetPadRows", style));
+    }
+
+    private static Object withoutBugRow(Object rows) {
+        return app() ? Rt.call("EcranAndroid_NoBugRow", rows) : rows;
     }
 
     /**
@@ -52,14 +74,14 @@ public final class Ov {
 
     /** Pas de touche C sur un téléphone : dans « Chez soi », toucher un chapeau le met ou l'enlève. */
     public static Object chezsoi_handleclick(Object x, Object y) {
-        if (Ui.host != null && Rt.t(Rt.call("EcranAndroid_Hat"))) return Rt.b(1);
+        if (app() && Rt.t(Rt.call("EcranAndroid_Hat"))) return Rt.b(1);
         return Rt.call("ChezSoi_HandleClick", x, y);
     }
 
     /** Les textes qui parlent de la touche C disent où toucher. */
     public static Object l10n_init(Object locale) {
         Object loaded = Rt.call("L10n_Init", locale);
-        if (Ui.host != null) Rt.call("EcranAndroid_Texts");
+        if (app()) Rt.call("EcranAndroid_Texts");
         Rt.err = 0;
         Rt.ext = 0;
         return loaded;

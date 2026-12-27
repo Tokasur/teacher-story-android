@@ -3,6 +3,7 @@
 ; etat du jeu enregistres dans replay_out\. Voir patch.py.
 #include "scenario.au3"
 #include "etat.au3"
+#include "BugReportCapture.au3"
 
 Global Const $REPLAY_FRAME_MS = 40
 Global $g_fReplayClock = 1000000

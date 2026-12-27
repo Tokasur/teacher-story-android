@@ -101,3 +101,13 @@ Func EcranAndroid_Texts()
             $g_mL10nUi["ChezSoi_HatWearHint"] = "Touchez-le pour le porter ou l'enlever."
     EndSwitch
 EndFunc
+
+; Les lignes de la fenêtre « Aide » sans celle du signalement de bug, la dernière de chaque colonne.
+Func EcranAndroid_NoBugRow($aRows)
+    Local $iLast = UBound($aRows) - 1
+    Switch $aRows[$iLast][$CTRL_HELP_ROW_KEY]
+        Case "ControlsHelp_KeyBug", "ControlsHelp_PadSelect"
+            ReDim $aRows[$iLast][2]
+    EndSwitch
+    Return $aRows
+EndFunc

@@ -4,7 +4,7 @@ Tout le reste doit être identique à la version de TommyDDR. Chaque différence
 
 | Sujet | Version Windows | Version Android | Raison |
 | --- | --- | --- | --- |
-| Signaler un bug | formulaire qui crée un rapport dans le dépôt de TommyDDR | bouton sans effet | ces rapports concernent sa version, pas le portage |
+| Signaler un bug | bouton, touche F12 ou Select d'une manette : un formulaire crée un rapport dans le dépôt de TommyDDR | retiré à sa demande (27 décembre 2026) : ni bouton, ni ligne dans la fenêtre « Aide », et le code qui fabrique et envoie le rapport n'est pas dans l'application (`android/jeu/SansRapport.au3`). L'application n'a pas accès à Internet, et `android/sans_envoi.py` arrête la fabrication si l'un des deux revient. Pour un problème du portage : « Menu », « Envoyer un rapport », que le joueur partage lui-même | ces rapports arriveraient chez lui alors qu'ils ne concernent que le portage |
 | Police Arial | Arial de Windows | Liberation Sans : chaque lettre à la place et à la largeur de celle d'Arial, resserrée comme le fait Windows quand la ligne est trop longue | Arial n'est pas libre ; Liberation Sans l'est (OFL 1.1) |
 | Quitter le jeu | la croix de la fenêtre | quitter l'application (accueil, autre application, écran éteint) ferme le jeu par le même chemin, avec la même sauvegarde | Android coupe les applications quittées sans prévenir |
 | Fiche de James dans la sauvegarde | écrite à la fermeture et à quelques moments seulement (nouveau cours, achat, compétence) | écrite dès la première partie, et recréée si elle manque | sans elle, une partie coupée pendant le premier cours fait planter le chargement |
