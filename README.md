@@ -22,6 +22,21 @@ main ni versionné. Une correction se fait dans le traducteur ou dans le runtime
 - `ECARTS.md` : différences voulues avec le jeu d'origine
 - `upstream/` : code d'origine, à une version fixe
 
+## Configuration
+
+| | Minimum | Conseillé |
+|---|---|---|
+| Android | 8.0 | 13 ou plus : l'image agrandie est plus nette |
+| Mémoire (RAM) | 3 Go (estimation) | 4 Go ou plus (estimation) |
+| Stockage libre | 250 Mo (estimation) | |
+| Processeur | ARM ou x86, 32 ou 64 bits | |
+
+Ni Internet ni services Google.
+
+- Mesuré : APK de 54 Mo, plus 51 Mo de fichiers décompressés au premier lancement ; 320 à 360 Mo de mémoire en jeu.
+- Essayé seulement sur un Google Pixel 9 (Android 17, ARM 64 bits) et un téléphone simulé (Android 14, x86 64 bits, 4 Go).
+  Android 8 est la limite fixée dans l'application, contrôlée à l'assemblage mais jamais essayée.
+
 ## Licence
 
 Images, sons et textes : © Motion Twin, [CC BY-NC-SA 4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/).
