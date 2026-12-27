@@ -4,9 +4,24 @@ set -u
 APK=$1
 APP=fr.tokasur.teacherstory.essai
 mkdir -p essai
+ECHECS=0
+panne() { echo "ECHEC : $1"; ECHECS=1; }
+# Ouvre l'application et attend son premier affichage. Sans réponse au bout d'une minute, note où en est le fil principal.
+ouvrir() {
+    timeout 60 adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity && return
+    panne "l'application ne s'est pas affichée en une minute"
+    adb exec-out screencap -p > essai/ouverture-bloquee.png
+    adb shell dumpsys activity activities > essai/ouverture-bloquee.txt
+    adb shell su 0 kill -3 "$(adb shell pidof $APP | tr -d '\r')"
+    sleep 5
+    adb shell "su 0 sh -c 'cat /data/anr/*'" > essai/fils.txt
+}
 adb install -r "$APK"
 adb logcat -G 16M
 adb logcat -c
+# Gardé au fur et à mesure : un essai arrêté en route laisse quand même son journal.
+adb logcat > essai/journal.txt &
+JOURNAL=$!
 # Sans l'aide « plein écran » d'Android, qui recevrait le premier toucher à la place du jeu.
 adb shell settings put secure immersive_mode_confirmations confirmed
 # Sans les fenêtres « ne répond pas » : celle de l'accueil d'Android, lent dans l'émulateur, recevait aussi ce toucher.
@@ -16,7 +31,7 @@ adb shell wm size 1080x2424
 adb shell cmd overlay list | grep -i "emulation" > essai/decoupes.txt
 adb shell cmd overlay enable com.android.internal.emulation.pixel_6
 sleep 5
-adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+ouvrir
 sleep 30
 adb exec-out screencap -p > essai/1-demarrage.png
 read -r W H < <(python3 -c "
@@ -40,13 +55,11 @@ for i in 2 3 4 5; do
     adb exec-out screencap -p > essai/$i.png
 done
 
-panne() { echo "ECHEC : $1"; ECHECS=1; }
 verifier() { # nom : le jeu doit tourner sans avoir signalé d'arrêt
     adb exec-out screencap -p > "essai/$1.png"
     adb shell pidof $APP > /dev/null || panne "$1 : le jeu ne tourne plus"
     adb logcat -d | grep -q "Le jeu s'est arrêté" && panne "$1 : le jeu a signalé une erreur"
 }
-ECHECS=0
 adb logcat -d | grep -q "Zone de jeu affichée" || panne "le cours ne s'est pas ouvert : $(adb logcat -d | grep -E "Toucher|Doigt posé" | tail -1)"
 verifier 5-cours
 adb shell dumpsys meminfo $APP | head -60 > essai/memoire.txt
@@ -94,7 +107,7 @@ adb shell input keyevent KEYCODE_HOME
 sleep 6
 adb shell pidof $APP > /dev/null && panne "le jeu tourne encore après avoir quitté"
 adb logcat -d | grep -q "Jeu fermé, partie enregistrée" || panne "partie non enregistrée en quittant"
-adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+ouvrir
 sleep 20
 verifier 6-reprise
 
@@ -145,7 +158,7 @@ verifier 9c-apres-export
 adb shell ls -l /sdcard/Download/ /sdcard/Documents/ > essai/exports.txt 2>&1
 
 adb shell pm clear $APP
-adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+ouvrir
 sleep 20
 COURS=$(note "Zone de jeu affichée")
 menu_complet
@@ -159,9 +172,17 @@ verifier 9f-apres-import
 
 # Application coupée par Android pendant le choix du fichier : la réponse arrive à un nouveau lancement.
 OUVERTURES=$(note "Ouverture")
+FERMETURES=$(note "Jeu fermé, partie enregistrée")
 menu_agrandi
+texte "^Importer"
+# Android ne coupe une application qu'une fois son écran arrêté et noté, quelques secondes après l'ouverture du choix.
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    [ "$(note 'Jeu fermé, partie enregistrée')" -gt "$FERMETURES" ] && break
+    sleep 1
+done
+sleep 2
 # « am kill » épargne une application dont l'écran attend une réponse : le système de l'émulateur accepte un vrai arrêt.
-texte "^Importer" && adb shell su 0 kill -9 "$(adb shell pidof $APP | tr -d '\r')"
+adb shell su 0 kill -9 "$(adb shell pidof $APP | tr -d '\r')"
 sleep 2
 adb shell pidof $APP > essai/coupe-pendant-choix.txt
 texte "^TeacherStory-.*db$"
@@ -183,22 +204,22 @@ adb uninstall $APP
 adb install "$APK"
 sleep 10
 COURS=$(note "Zone de jeu affichée")
-adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+ouvrir
 sleep 25
 [ "$(note 'Zone de jeu affichée')" -gt "$COURS" ] || panne "la partie n'est pas revenue après la désinstallation"
 verifier 9i-apres-reinstallation
 
 # Coupure brutale pendant le tout premier cours d'une partie neuve.
 adb shell pm clear $APP
-adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+ouvrir
 sleep 25
 adb shell input tap "$X" "$Y"
 sleep 10
 adb shell am force-stop $APP
-adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+ouvrir
 sleep 20
 verifier 8-apres-coupure
 
-adb logcat -d > essai/journal.txt
+kill $JOURNAL
 grep -E "TeacherStory|AndroidRuntime|System.err" essai/journal.txt | tail -60
 exit $ECHECS

@@ -61,6 +61,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Lancer dans l'émulateur
+        # L'essai dure 9 minutes : un blocage ne doit pas user le quota.
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
