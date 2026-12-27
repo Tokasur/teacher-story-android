@@ -6,6 +6,8 @@ APP=fr.tokasur.teacherstory.essai
 mkdir -p essai
 ECHECS=0
 panne() { echo "ECHEC : $1"; ECHECS=1; }
+# Rouverte aussitôt après l'effacement de ses données, une application n'est parfois jamais lancée par Android 14.
+effacer() { adb shell pm clear $APP; sleep 5; }
 # Ouvre l'application et attend son premier affichage. Sans réponse au bout d'une minute, note où en est le fil principal.
 ouvrir() {
     timeout 60 adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity && return
@@ -157,7 +159,7 @@ sleep 15
 verifier 9c-apres-export
 adb shell ls -l /sdcard/Download/ /sdcard/Documents/ > essai/exports.txt 2>&1
 
-adb shell pm clear $APP
+effacer
 ouvrir
 sleep 20
 COURS=$(note "Zone de jeu affichée")
@@ -210,7 +212,7 @@ sleep 25
 verifier 9i-apres-reinstallation
 
 # Coupure brutale pendant le tout premier cours d'une partie neuve.
-adb shell pm clear $APP
+effacer
 ouvrir
 sleep 25
 adb shell input tap "$X" "$Y"
