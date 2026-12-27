@@ -1,1 +1,1 @@
-essai 6 : signalement de bug de TommyDDR retiré (code, bouton, ligne d'aide), contrôle de l'APK
+essai 7 : police Quatorze Segments sur l'horloge, essai du choix de fichier corrigé
