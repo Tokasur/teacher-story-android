@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La sauvegarde automatique d'Android refuse plus de 25 Mo : seulement la partie, pas les fichiers du jeu. Jusqu'à Android 11. -->
+<full-backup-content>
+    <include domain="file" path="jeu/savegame.db" />
+    <include domain="file" path="jeu/savegame.db-wal" />
+</full-backup-content>

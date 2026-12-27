@@ -17,6 +17,7 @@ import android.view.WindowInsets;
 
 /** Montre le jeu et lui transmet le doigt. */
 final class GameView extends View {
+    private final Menu menu;
     private final Stage stage;
     private final SharedPreferences settings;
     private final ScaleGestureDetector pinch;
@@ -34,8 +35,9 @@ final class GameView extends View {
     private boolean moved;
     private final Runnable hold = this::held;
 
-    GameView(Context c) {
+    GameView(Context c, Menu menu) {
         super(c);
+        this.menu = menu;
         stage = new Stage(getResources().getDisplayMetrics().density);
         settings = c.getSharedPreferences("ecran", Context.MODE_PRIVATE);
         stage.enlarged = settings.getBoolean("agrandi", true);
@@ -106,7 +108,7 @@ final class GameView extends View {
     private void report() { share(Game.meter.report(getWidth(), getHeight()) + Journal.report(getContext())); }
 
     private void act(Stage.Action a) {
-        if (a == Stage.Action.SEND) report();
+        if (a == Stage.Action.MENU) menu.open(this::report);
         else enlarge(a == Stage.Action.ENLARGE);
     }
 
@@ -123,7 +125,7 @@ final class GameView extends View {
         int a = e.getActionMasked();
         float ex = e.getX(), ey = e.getY();
         if (Game.crashed) {
-            if (a == MotionEvent.ACTION_UP) share(Game.message + "\n" + Journal.report(getContext()));
+            if (a == MotionEvent.ACTION_UP) menu.open(() -> share(Game.message + "\n" + Journal.report(getContext())));
             return true;
         }
         pinch.onTouchEvent(e);

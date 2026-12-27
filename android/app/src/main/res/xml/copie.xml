@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La sauvegarde automatique d'Android refuse plus de 25 Mo : seulement la partie, pas les fichiers du jeu. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="jeu/savegame.db" />
+        <include domain="file" path="jeu/savegame.db-wal" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="jeu/savegame.db" />
+        <include domain="file" path="jeu/savegame.db-wal" />
+    </device-transfer>
+</data-extraction-rules>

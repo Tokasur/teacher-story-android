@@ -51,6 +51,7 @@ final class Game {
     static volatile Runnable enlarge;
     static final Meter meter = new Meter();
     private static Sound sound;
+    private static Save save;
 
     static synchronized void start(Context c) {
         if (started) return;
@@ -91,10 +92,16 @@ final class Game {
         }
     }
 
+    private static File root(Context c) { return new File(c.getFilesDir(), "jeu"); }
+
+    static Save save(Context c) { return new Save(root(c)); }
+
     private static void run(Context c) {
         try {
-            File root = new File(c.getFilesDir(), "jeu");
+            File root = root(c);
             unpack(c, root);
+            save = save(c);
+            if (save.install()) Journal.note("Partie importée mise en place");
             Sql.engine = new JdbcSqlite();
             Mac.scriptDir = Fs.windows(new File(root, "src"));
             Mac.isCompiled = 0;
@@ -121,10 +128,21 @@ final class Game {
             Log.e(TAG, "Le jeu s'est arrêté", e);
             String s = Journal.stack(e);
             Journal.note("Erreur du jeu : " + s);
+            boolean back = giveBack();
             crashed = true;
             CLOSED.countDown();
-            message = "Le jeu s'est arrêté. Touche l'écran pour envoyer le détail.\n\n" + s;
+            message = (back ? "La partie importée n'a pas pu s'ouvrir. Ta partie d'avant est revenue : relance le jeu.\n\n" : "")
+                    + "Le jeu s'est arrêté. Touche l'écran pour envoyer le détail, ou reprendre une partie exportée.\n\n" + s;
             refresh();
+        }
+    }
+
+    private static boolean giveBack() {
+        try {
+            return save != null && save.giveBack();
+        } catch (IOException | RuntimeException e) {
+            Journal.note("Retour à la partie d'avant : " + Journal.stack(e));
+            return false;
         }
     }
 
@@ -167,6 +185,7 @@ final class Game {
     private static final Paint COPY = new Paint();
     private static long last;
     private static boolean playing;
+    private static boolean loaded;
 
     static {
         COPY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
@@ -182,6 +201,10 @@ final class Game {
         }
         new Canvas(t).drawBitmap(b, 0, 0, COPY);
         f.zones = new Zones();
+        if (!loaded && Rt.t(Rt.call("EcranAndroid_Loaded"))) {
+            loaded = true;
+            save.opened();
+        }
         if (f.zones.game != playing) {
             playing = !playing;
             Journal.note(playing ? "Zone de jeu affichée" : "Page affichée");

@@ -21,7 +21,7 @@ final class Stage {
     private static final float TALL = 0.25f;
     /** Au-delà de cet écart au milieu, en part de la hauteur, la caméra est dans un coin. */
     private static final float CORNER = 0.15f;
-    private static final String SEND = "Envoyer";
+    private static final String MENU = "Menu";
     private static final String WHOLE = "Écran complet";
     private static final float MAX_ZOOM = 4;
     private static final int BUTTON = 0xFF0B4F5E;
@@ -46,7 +46,7 @@ final class Stage {
         private static int clamp(float v, int from, int to) { return Math.max(from, Math.min(to - 1, (int) Math.floor(v))); }
     }
 
-    enum Action { SEND, ENLARGE, WHOLE }
+    enum Action { MENU, ENLARGE, WHOLE }
 
     /** Bouton de l'application, hors du jeu. */
     static final class Button {
@@ -153,10 +153,10 @@ final class Stage {
         // Les boutons de l'application, larges selon leur texte.
         float bx = right ? sx + m : beside + m, bw = strip - beside - 3 * m, by = (up + low - bh) / 2;
         text.setTextSize(12 * dp);
-        float send = text.measureText(SEND) + 2 * m, whole = text.measureText(WHOLE) + 2 * m;
-        send = bw * send / (send + whole);
-        button(SEND, bx, by, send, bh, Action.SEND);
-        button(WHOLE, bx + send + m, by, bw - send, bh, Action.WHOLE);
+        float menu = text.measureText(MENU) + 2 * m, whole = text.measureText(WHOLE) + 2 * m;
+        menu = bw * menu / (menu + whole);
+        button(MENU, bx, by, menu, bh, Action.MENU);
+        button(WHOLE, bx + menu + m, by, bw - menu, bh, Action.WHOLE);
 
         // Musique, Sons et Aide au-dessus d'eux.
         float px = right ? sx + m : iw + m / 2, pw = strip - iw - 1.5f * m;
@@ -205,7 +205,7 @@ final class Stage {
 
         // Dans la bande libre s'il y en a une, sinon par-dessus le coin.
         float m = 6 * dp, wide = Math.max(band - 2 * m, 64 * dp), high = 38 * dp, by = h - m - high;
-        button(SEND, m, by, wide, high, Action.SEND);
+        button(MENU, m, by, wide, high, Action.MENU);
         if (f.zones.game) button("Agrandir", m, by -= high + m, wide, high, Action.ENLARGE);
         if (zoom > 1) return;
         text.setTextSize(10 * dp);

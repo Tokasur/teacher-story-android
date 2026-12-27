@@ -53,6 +53,11 @@ Func __EcranAndroid_Set(ByRef $aZones, $iZone, $iX, $iY, $iW, $iH)
     $aZones[5 + 4 * $iZone] = Int($iH)
 EndFunc
 
+; Vrai une fois la partie ouverte et jouée depuis environ une seconde.
+Func EcranAndroid_Loaded()
+    Return $g_iEngineFrameId > 60
+EndFunc
+
 ; Le doigt fait glisser la page affichée de $iPixels vers le bas.
 Func EcranAndroid_Scroll($iPixels)
     ViewScroll_SetAxisPos($VIEW_SCROLL_AXIS_Y, ViewScroll_GetPos($VIEW_SCROLL_AXIS_Y) + $iPixels)

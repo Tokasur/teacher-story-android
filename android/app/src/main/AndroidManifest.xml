@@ -4,6 +4,8 @@
     <application
         android:allowBackup="true"
         android:appCategory="game"
+        android:dataExtractionRules="@xml/copie"
+        android:fullBackupContent="@xml/copie_android_11"
         android:hardwareAccelerated="true"
         android:icon="@drawable/icone"
         android:label="@string/app_name"

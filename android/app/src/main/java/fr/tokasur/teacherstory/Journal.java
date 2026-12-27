@@ -20,7 +20,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Ouvertures, fermetures et plantages, gardés d'un lancement à l'autre pour le bouton « Envoyer ». */
+/** Ouvertures, fermetures et plantages, gardés d'un lancement à l'autre pour le rapport. */
 final class Journal {
     private Journal() { }
 

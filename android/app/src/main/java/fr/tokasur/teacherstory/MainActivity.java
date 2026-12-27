@@ -17,6 +17,7 @@ import android.window.OnBackInvokedDispatcher;
 public final class MainActivity extends Activity {
     private static final int LEAVE_MS = 2500;
 
+    private Menu menu;
     private boolean stopped;
     private long lastBack = -LEAVE_MS;
 
@@ -30,7 +31,8 @@ public final class MainActivity extends Activity {
         Journal.open(getApplicationContext());
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         Game.start(getApplicationContext());
-        setContentView(new GameView(this));
+        menu = new Menu(this);
+        setContentView(new GameView(this, menu));
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
@@ -51,12 +53,15 @@ public final class MainActivity extends Activity {
         super.onStart();
         stopped = false;
         // Revenu avant la fin du processus précédent : le jeu repart de la partie enregistrée.
-        if (Game.closed()) {
+        if (Game.closed() && !menu.choosing) {
             Journal.note("Retour pendant la fermeture : redémarrage");
-            startActivity(Intent.makeRestartActivityTask(getComponentName()));
-            Runtime.getRuntime().exit(0);
+            Menu.restart(this);
         }
     }
+
+    /** Ancienne méthode, sans bibliothèque à ajouter. */
+    @SuppressWarnings("deprecation")
+    @Override protected void onActivityResult(int request, int result, Intent data) { menu.chosen(request, result, data); }
 
     @Override protected void onStop() {
         stopped = true;
@@ -65,7 +70,7 @@ public final class MainActivity extends Activity {
         super.onStop();
         // Android note d'abord l'arrêt de l'écran, puis le processus se termine : le prochain lancement est neuf.
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (stopped) Runtime.getRuntime().exit(0);
+            if (stopped && !menu.choosing) Runtime.getRuntime().exit(0);
         }, 500);
     }
 

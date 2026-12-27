@@ -5,6 +5,7 @@ APK=$1
 APP=fr.tokasur.teacherstory.essai
 mkdir -p essai
 adb install -r "$APK"
+adb logcat -G 16M
 adb logcat -c
 # Sans l'aide « plein écran » d'Android, qui recevrait le premier toucher à la place du jeu.
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -103,6 +104,88 @@ sleep 0.7
 adb shell am start -n $APP/fr.tokasur.teacherstory.MainActivity
 sleep 20
 verifier 7-retour-immediat
+
+# Bouton « Menu » : exporter la partie en cours, puis l'importer dans une application remise à neuf.
+texte() { # motif : touche l'élément Android qui porte ce texte
+    for _ in 1 2 3 4 5; do
+        adb shell uiautomator dump /sdcard/ecran.xml > /dev/null 2>&1
+        adb shell cat /sdcard/ecran.xml > essai/ecran.xml
+        if P=$(python3 - "$1" << 'FIN'
+import re, sys
+for n in re.findall(r'<node [^>]*>', open('essai/ecran.xml', encoding='utf-8', errors='replace').read()):
+    t = re.search(r' text="([^"]*)"', n).group(1).replace('&apos;', "'")
+    if re.search(sys.argv[1], t):
+        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        print((a + c) // 2, (b + d) // 2)
+        break
+else:
+    sys.exit(1)
+FIN
+        ); then
+            adb shell input tap $P
+            sleep 3
+            return 0
+        fi
+        sleep 2
+    done
+    adb exec-out screencap -p > essai/texte-absent.png
+    panne "texte « $1 » introuvable à l'écran"
+    return 1
+}
+note() { adb logcat -d | grep "TeacherStory" | grep -c "$1"; } # combien de fois le journal le dit
+menu_complet() { adb shell input tap $((W * 5 / 100)) $((H * 94 / 100)); sleep 2; }
+menu_agrandi() { adb shell input tap $((W * 8 / 100)) $((H / 2)); sleep 2; }
+
+menu_complet
+adb exec-out screencap -p > essai/9a-menu.png
+texte "^Exporter" && adb exec-out screencap -p > essai/9b-exporter.png && texte "(?i)^(save|enregistrer)$"
+sleep 15
+[ "$(note 'Partie exportée')" = 1 ] || panne "partie non exportée"
+verifier 9c-apres-export
+adb shell ls -l /sdcard/Download/ /sdcard/Documents/ > essai/exports.txt 2>&1
+
+adb shell pm clear $APP
+adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+sleep 20
+COURS=$(note "Zone de jeu affichée")
+menu_complet
+texte "^Importer" && adb exec-out screencap -p > essai/9d-importer.png && texte "^TeacherStory-.*db$"
+adb exec-out screencap -p > essai/9e-remplacer.png
+texte "(?i)^remplacer$"
+sleep 20
+[ "$(note 'Partie importée mise en place')" = 1 ] || panne "partie non importée"
+[ "$(note 'Zone de jeu affichée')" -gt "$COURS" ] || panne "le cours importé ne s'est pas ouvert"
+verifier 9f-apres-import
+
+# Application coupée par Android pendant le choix du fichier : la réponse arrive à un nouveau lancement.
+OUVERTURES=$(note "Ouverture")
+menu_agrandi
+texte "^Importer" && adb shell am kill $APP
+sleep 2
+adb shell pidof $APP > essai/coupe-pendant-choix.txt
+texte "^TeacherStory-.*db$"
+sleep 5
+adb exec-out screencap -p > essai/9g-choix-apres-coupure.png
+[ "$(note 'Ouverture')" -gt "$OUVERTURES" ] || panne "l'application n'a pas été coupée pendant le choix"
+texte "(?i)^annuler$"
+sleep 10
+verifier 9h-import-annule
+
+# Copie automatique d'Android : la partie doit revenir après une désinstallation.
+adb shell input keyevent KEYCODE_HOME
+sleep 6
+adb shell bmgr enable true
+adb shell bmgr transport com.android.localtransport/.LocalTransport
+adb shell bmgr backupnow $APP | tee essai/copie-android.txt
+grep -q "$APP with result: Success" essai/copie-android.txt || panne "Android n'a pas copié la partie"
+adb uninstall $APP
+adb install "$APK"
+sleep 10
+COURS=$(note "Zone de jeu affichée")
+adb shell am start -W -n $APP/fr.tokasur.teacherstory.MainActivity
+sleep 25
+[ "$(note 'Zone de jeu affichée')" -gt "$COURS" ] || panne "la partie n'est pas revenue après la désinstallation"
+verifier 9i-apres-reinstallation
 
 # Coupure brutale pendant le tout premier cours d'une partie neuve.
 adb shell pm clear $APP
