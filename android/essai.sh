@@ -133,6 +133,9 @@ verifier 5e-doigt-pose
 adb shell input tap $((W * 17 / 100)) $((H / 2))
 sleep 2
 verifier 5f-complet
+# Ferme la fiche de l'élève ouverte par le doigt posé : le jeu la fermerait d'abord, avant de changer de page.
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 
 # Une manette Xbox 360, telle que Linux la présente une fois branchée, tant que le tube reste ouvert.
 mkfifo /tmp/manette
