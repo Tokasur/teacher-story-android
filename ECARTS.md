@@ -6,6 +6,7 @@ Tout le reste doit être identique à la version de TommyDDR. Chaque différence
 | --- | --- | --- | --- |
 | Signaler un bug | bouton, touche F12 ou Select d'une manette : un formulaire crée un rapport dans le dépôt de TommyDDR | retiré à sa demande (27 décembre 2026) : ni bouton, ni ligne dans la fenêtre « Aide », et le code qui fabrique et envoie le rapport n'est pas dans l'application (`android/jeu/SansRapport.au3`). L'application n'a pas accès à Internet, et `android/sans_envoi.py` arrête la fabrication si l'un des deux revient. Pour un problème du portage : « Menu », « Envoyer un rapport », que le joueur partage lui-même | ces rapports arriveraient chez lui alors qu'ils ne concernent que le portage |
 | Police Arial | Arial de Windows | Liberation Sans : chaque lettre à la place et à la largeur de celle d'Arial, resserrée comme le fait Windows quand la ligne est trop longue | Arial n'est pas libre ; Liberation Sans l'est (OFL 1.1) |
+| Police de l'horloge (salle des profs, maison) | DS-Digital, partagiciel de Dusit Supasawat, tailles 30 et 20 | Quatorze Segments, proposée par TommyDDR (27 décembre 2026), tailles 28 et 18 pour garder des chiffres de la même grandeur | la licence de DS-Digital ne permet pas de la diffuser avec le jeu |
 | Quitter le jeu | la croix de la fenêtre | quitter l'application (accueil, autre application, écran éteint) ferme le jeu par le même chemin, avec la même sauvegarde | Android coupe les applications quittées sans prévenir |
 | Fiche de James dans la sauvegarde | écrite à la fermeture et à quelques moments seulement (nouveau cours, achat, compétence) | écrite dès la première partie, et recréée si elle manque | sans elle, une partie coupée pendant le premier cours fait planter le chargement |
 | Coordonnées des formes | bords exacts comptés à gauche et en haut par GDI+ | même résultat, obtenu par un décalage de 1/64 de pixel | Android compte ces bords à droite et en bas |
@@ -21,5 +22,5 @@ Windows arrondit exactement les mélanges de transparence, Android au niveau voi
 
 ## Provisoire (application d'essai)
 
-- la police `537_DS-Digital.ttf` (horloge de la salle des profs) est un partagiciel : elle sera remplacée par DSEG
+- la police Quatorze Segments (`android/jeu/polices/`) ne contient ni auteur ni licence : à confirmer auprès de TommyDDR
   avant toute diffusion.

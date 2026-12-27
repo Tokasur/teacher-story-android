@@ -78,6 +78,15 @@ public final class Ov {
         return Rt.call("ChezSoi_HandleClick", x, y);
     }
 
+    /**
+     * L'horloge de la salle des profs et de la maison : à taille égale, les chiffres de Quatorze Segments sont 8 % plus
+     * grands que ceux de DS-Digital, et sortiraient de l'écran de l'horloge. Tailles 30 et 20 dans le jeu.
+     */
+    public static Object render_ensureroomchronotextcache(Object time, Object width, Object height, Object main, Object small) {
+        return app() ? Rt.call("Render_EnsureRoomChronoTextCache", time, width, height, Rt.b(28), Rt.b(18))
+                : Rt.call("Render_EnsureRoomChronoTextCache", time, width, height, main, small);
+    }
+
     /** Les textes qui parlent de la touche C disent où toucher. */
     public static Object l10n_init(Object locale) {
         Object loaded = Rt.call("L10n_Init", locale);
