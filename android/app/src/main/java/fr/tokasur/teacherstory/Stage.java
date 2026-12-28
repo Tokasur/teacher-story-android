@@ -186,17 +186,12 @@ final class Stage {
 
         // Le niveau et les objectifs en haut, la classe et les notes en bas, à la même échelle.
         Rect goals = z.goals(), pupils = z.pupils();
-        text.setTextSize(10 * dp);
-        float line = text.getFontSpacing() + m / 2;
         if (goals.isEmpty()) return;
         float k = Math.min(pw / goals.width(), top / goals.height());
-        if (!pupils.isEmpty()) k = Math.min(k, (h - low - line) / pupils.height());
+        if (!pupils.isEmpty()) k = Math.min(k, (h - low - m) / pupils.height());
         float cx = px + (pw - goals.width() * k) / 2;
         part(c, goals, new RectF(cx, 0, cx + goals.width() * k, goals.height() * k), null);
         part(c, pupils, new RectF(cx, low, cx + pupils.width() * k, low + pupils.height() * k), null);
-        text.setColor(BUTTON);
-        c.drawText(Game.meter.now().replace("\n", ", "), px, h - m / 2 - text.descent(), text);
-        text.setColor(LIGHT);
     }
 
     private void drawWhole(Canvas c, Game.Frame f, int w, int h) {
@@ -214,9 +209,6 @@ final class Stage {
         float m = 6 * dp, wide = Math.max(band - 2 * m, 64 * dp), high = 38 * dp, by = h - m - high;
         button(MENU, m, by, wide, high, Action.MENU);
         if (f.zones.game) button("Agrandir", m, by -= high + m, wide, high, Action.ENLARGE);
-        if (zoom > 1) return;
-        text.setTextSize(10 * dp);
-        lines(c, Game.meter.now(), m, by - m - text.getFontSpacing());
     }
 
     private void part(Canvas c, Rect src, RectF dst, RectF touch) {

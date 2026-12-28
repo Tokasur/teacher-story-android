@@ -1,6 +1,8 @@
-name: APK d'essai
+name: APK
 
 # Traduit le jeu, assemble l'application Android et la lance dans un émulateur.
+# La clé de l'application n'est pas sur GitHub : l'APK sort signé avec une clé jetable, à remplacer par la vraie avant de
+# le publier (apksigner sign --ks ...).
 # Seulement sur demande, pour ménager le quota GitHub : changer .github/demandes/apk.txt.
 on:
   workflow_dispatch:
@@ -31,6 +33,11 @@ jobs:
           gradle-version: 9.6.0
       - name: Traduire le jeu
         run: python3 android/prepare.py
+      - name: Créer une clé jetable
+        run: |
+          keytool -genkeypair -keystore android/jetable.keystore -storetype PKCS12 -storepass jetable -alias jetable \
+            -keyalg RSA -keysize 2048 -validity 30 -dname CN=jetable
+          printf 'fichier=jetable.keystore\nmotDePasse=jetable\nalias=jetable\n' > android/cle.properties
       - name: Assembler
         run: gradle -p android :app:assembleRelease --stacktrace
       - name: Vérifier que rien ne peut partir sur Internet
@@ -84,12 +91,12 @@ jobs:
         if: always()
         run: |
           mkdir -p publier/essai
-          cp app-release.apk publier/TeacherStory-essai.apk
+          cp app-release.apk publier/TeacherStory-a-signer.apk
           cp -r essai/. publier/essai/ || true
           cd publier
           git init -q -b apk-essai
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add -A
-          git commit -q -m "APK d'essai ${GITHUB_RUN_NUMBER} pour ${GITHUB_SHA}"
+          git commit -q -m "APK ${GITHUB_RUN_NUMBER} pour ${GITHUB_SHA}"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" apk-essai

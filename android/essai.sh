@@ -1,8 +1,8 @@
 #!/bin/bash
-# Lance l'APK d'essai dans l'émulateur ouvert, laisse le jeu tourner et garde captures et journal dans essai/.
+# Lance l'APK dans l'émulateur ouvert, laisse le jeu tourner et garde captures et journal dans essai/.
 set -u
 APK=$1
-APP=fr.tokasur.teacherstory.essai
+APP=fr.tokasur.teacherstory
 mkdir -p essai
 ECHECS=0
 panne() { echo "ECHEC : $1"; ECHECS=1; }

@@ -5,6 +5,12 @@ plugins {
 def depot = rootDir.parentFile
 def genere = new File(rootDir, 'genere')          // rempli par prepare.py
 
+// Clé de signature, jamais versionnée : android/cle.properties (fichier, motDePasse, alias), à garder avec la clé hors du dépôt.
+// Sans ce fichier, l'APK sort non signé.
+def cle = new Properties()
+def ficheCle = new File(rootDir, 'cle.properties')
+if (ficheCle.exists()) ficheCle.withInputStream { cle.load(it) }
+
 configurations {
     natives
 }
@@ -20,7 +26,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = 'fr.tokasur.teacherstory.essai'
+        applicationId = 'fr.tokasur.teacherstory'
         minSdk = 26
         targetSdk = 36
         // Minutes depuis 1970 : un APK plus récent remplace toujours l'ancien, qu'il vienne de GitHub ou d'un PC.
@@ -29,19 +35,20 @@ android {
     }
 
     signingConfigs {
-        // Clé d'essai publique : elle permet seulement de mettre à jour l'application d'essai sans la désinstaller.
-        essai {
-            storeFile = new File(rootDir, 'essai.keystore')
-            storePassword = 'android'
-            keyAlias = 'essai'
-            keyPassword = 'android'
+        if (ficheCle.exists()) {
+            publique {
+                storeFile = new File(rootDir, cle.fichier)
+                storePassword = cle.motDePasse
+                keyAlias = cle.alias
+                keyPassword = cle.motDePasse
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled = false
-            signingConfig = signingConfigs.essai
+            signingConfig = signingConfigs.findByName('publique')
         }
     }
 

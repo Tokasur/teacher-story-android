@@ -7,3 +7,8 @@ __pycache__/
 out_*.txt
 out_gfx
 android/genere/
+# Clé de signature de l'application
+cle.properties
+*.keystore
+*.jks
+*.p12
