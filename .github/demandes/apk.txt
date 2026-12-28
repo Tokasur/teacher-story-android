@@ -1,1 +1,1 @@
-essai 8 : aide en trois pages, manette et clavier, économie d'énergie, crédits
+1.0.0 : première version publique
