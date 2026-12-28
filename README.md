@@ -16,7 +16,7 @@ Ce portage n'est pas une version officielle : pour un problème sur Android, ne 
 
 ## Installer
 
-1. Télécharger le fichier `.apk` de la [dernière version](https://github.com/Tokasur/TeacherStory-android/releases/latest) sur le téléphone.
+1. Télécharger le fichier `.apk` de la [dernière version](https://github.com/Tokasur/teacher-story-android/releases/latest) sur le téléphone.
 2. L'ouvrir, et autoriser l'installation depuis cette source quand Android le demande.
 
 Une nouvelle version s'installe par-dessus l'ancienne et garde la partie. « Menu », « Exporter la partie » en fait une copie.
@@ -62,8 +62,8 @@ Les différences voulues avec le jeu d'origine sont dans [ECARTS.md](ECARTS.md).
 Il faut Python 3, Java 21, Gradle 9.6 et le SDK Android 36.
 
 ```
-git clone --recurse-submodules https://github.com/Tokasur/TeacherStory-android
-cd TeacherStory-android
+git clone --recurse-submodules https://github.com/Tokasur/teacher-story-android
+cd teacher-story-android
 python3 android/prepare.py
 gradle -p android :app:assembleRelease
 ```
